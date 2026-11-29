@@ -7,6 +7,8 @@ const CAVES_PRESSURE_FIT: ExpeditionPressureFit = preload("res://resources/story
 const VENTS_PRESSURE_FIT: ExpeditionPressureFit = preload("res://resources/story/furnace_vents_pressure_fit.tres")
 ## Oxygen is the main pressure in the caves (brief §2, DC-2): their own rate, authored in a Resource.
 const CAVES_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/drowned_caves_resources.tres")
+## FV-2: heat loads the cooling plant, so the vents drain battery faster; oxygen sits between Twilight and the caves.
+const VENTS_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/furnace_vents_resources.tres")
 var scene: ShelfPrototype
 var tunnels: TwilightTunnels
 var habitat: TwilightHabitat
@@ -27,6 +29,7 @@ var caves_guide: DrownedCavesGuide
 var caves_site: DrownedCavesSite
 var caves_shrine: DrownedCavesShrine
 var vents_layout: FurnaceVentsLayout
+var vents_field: FurnaceVentsField
 ## FV-1 is a foundation build: the vents descent is hidden unless a facilitator launches with --furnace-vents.
 ## FV-6 turns it on by default, as DC-6 did for the caves.
 var vents_entry_enabled: bool = OS.get_cmdline_user_args().has("--furnace-vents")
@@ -50,7 +53,7 @@ func setup(game: ShelfPrototype) -> void:
 	set_physics_process(false)
 	var title: Label = scene.route_menu.find_child("Title",true,false) as Label
 	_pause_title = title.text if title!=null else "EXPEDITION / PAUSED"
-	assert(PRESSURE_FIT.is_valid() and CAVES_PRESSURE_FIT.is_valid() and VENTS_PRESSURE_FIT.is_valid() and CAVES_RESOURCES.is_valid())
+	assert(PRESSURE_FIT.is_valid() and CAVES_PRESSURE_FIT.is_valid() and VENTS_PRESSURE_FIT.is_valid() and CAVES_RESOURCES.is_valid() and VENTS_RESOURCES.is_valid())
 	layout = TwilightShelfLayout.new()
 	scene.region.add_child(layout)
 	layout.configure(scene.chapter.dressing.rocks._paint)
@@ -60,6 +63,9 @@ func setup(game: ShelfPrototype) -> void:
 	vents_layout = FurnaceVentsLayout.new()
 	scene.region.add_child(vents_layout)
 	vents_layout.configure(scene.chapter.dressing.rocks._paint)
+	vents_field = FurnaceVentsField.new()
+	vents_layout.add_child(vents_field)
+	vents_field.setup(scene)
 	caves_tunnels = TwilightTunnels.new()
 	caves_tunnels.systems = DrownedCavesLayout.TUNNELS
 	caves_layout.add_child(caves_tunnels)
@@ -133,7 +139,7 @@ func vents_unlocked() -> bool:
 func vents_entry_available() -> bool:
 	return vents_entry_enabled and at_station() and vents_unlocked()
 func vents_guidance() -> String:
-	return "◇ Foundation build · the vent plain runs east from the anchor · no objectives yet · return to the anchor for Halcyon"
+	return "◇ Cross the heat curtain between pulses, or take the cool bypass under the shelf · Orison's drill string is east · no objectives yet"
 ## The Halcyon debrief for the caves: derived, never saved, offered once Mara's required log is recorded.
 func caves_debrief_available() -> bool:
 	return caves_debrief_enabled and at_station() and caves_unlocked() and scene.research.is_completed(DrownedCavesData.REQUIRED)
@@ -219,7 +225,7 @@ func descend_caves() -> void:
 	await _transfer("caves",true)
 func offer_vents() -> void:
 	if not vents_entry_available(): return
-	_show("THE FURNACE VENTS / DESCENT","Lantern-2 will be serviced and refitted with a 4,000 m pressure baseline, then lowered to the vent anchor at about 2,200 m. This is a foundation build: the vent plain is open to explore and has no objectives yet. The vent anchor returns you to Halcyon.","Descend",descend_vents,&"BeginVents")
+	_show("THE FURNACE VENTS / DESCENT","Lantern-2 will be serviced and refitted with a 4,000 m pressure baseline, then lowered to the vent anchor at about 2,200 m. A heat curtain blocks the direct way east: cross it between pulses, or take the longer cool bypass under the shelf. The cooling plant works harder here, so battery drains faster. This build has no objectives yet. The vent anchor returns you to Halcyon.","Descend",descend_vents,&"BeginVents")
 	(scene.revision.ui.find_child("StoryBack",true,false) as Button).text = "Stay at Halcyon"
 func descend_vents() -> void:
 	if not vents_entry_available(): return
@@ -237,7 +243,7 @@ func resume_expedition() -> void:
 	await _transfer("twilight",false)
 func _arrival_notice(phase: String) -> void:
 	if phase=="vents":
-		scene.revision.ui.notifications.enqueue("vents-arrival","Lantern-2 is at the vent anchor. The water is warm and the plain runs east. This build has no objectives here yet. The anchor returns to Halcyon.","Wick")
+		scene.revision.ui.notifications.enqueue("vents-arrival","Lantern-2 is at the vent anchor. The water is warm. Orison's drill string hangs to the east, past a heat curtain that pulses on a cycle. A cooler way runs under the shelf. No objectives here yet. The anchor returns to Halcyon.","Wick")
 		return
 	if phase!="caves": return
 	scene.revision.ui.notifications.enqueue("caves-arrival","Lantern-2 is at the cave anchor. A flooded passage leads east to the far chamber where Mara's trail ends. Oxygen is the clock here; the anchor returns to Halcyon.","Wick")
@@ -272,6 +278,7 @@ func prepare(value: Dictionary) -> void:
 	layout.set_enabled(active())
 	caves_layout.set_enabled(caves())
 	vents_layout.set_enabled(vents())
+	vents_field.set_enabled(vents())
 	caves_tunnels.set_enabled(caves())
 	caves_site.set_enabled(caves())
 	caves_shrine.set_enabled(caves())
@@ -281,7 +288,7 @@ func prepare(value: Dictionary) -> void:
 	hunt.set_enabled(active())
 	expedition.set_enabled(active())
 	var pools: SubmarineResourceSystem = scene.submarine.resource_system
-	var profile: SubmarineResourceConfig = CAVES_RESOURCES if caves() else (preload("res://resources/balance/twilight_resources.tres") if active() else _shallow_resources)
+	var profile: SubmarineResourceConfig = CAVES_RESOURCES if caves() else (VENTS_RESOURCES if vents() else (preload("res://resources/balance/twilight_resources.tres") if active() else _shallow_resources))
 	if pools.configuration!=profile:
 		var battery: float = pools.battery
 		var oxygen: float = pools.oxygen
@@ -311,7 +318,7 @@ func prepare(value: Dictionary) -> void:
 		scene.narrative.debrief_ready_provider = func() -> bool: return false
 		scene.narrative.guidance_provider = caves_guidance
 	elif vents():
-		(scene.route_menu.get_node("%Brief") as Label).text = "The Furnace Vents (foundation build): the vent plain is open to explore and has no objectives yet. Return through the vent anchor for Halcyon."
+		(scene.route_menu.get_node("%Brief") as Label).text = "The Furnace Vents (foundation build): cross the heat curtain between pulses or take the cool bypass under the shelf. No objectives yet. Return through the vent anchor for Halcyon."
 		(scene.hud.identity_container().get_node("Vessel") as Label).text = "LANTERN-2"
 		scene.region.spawn.position = FurnaceVentsLayout.SPAWN
 		scene.region.camera_bounds = FurnaceVentsLayout.CAMERA
@@ -402,7 +409,9 @@ func _physics_process(_delta: float) -> void:
 	camera_settled.emit()
 
 func hazard_prompt() -> String:
+	var heat: String = vents_field.hazard_prompt() if vents_field!=null else ""
+	if not heat.is_empty(): return heat
 	var text: String = tunnels.hazard_prompt() if tunnels!=null else ""
 	return text if not text.is_empty() else (habitat.hazard_prompt() if habitat!=null else "")
 func unsafe_at(at: Vector2) -> bool:
-	return (habitat!=null and habitat.unsafe_at(at)) or (tunnels!=null and tunnels.unsafe_at(at))
+	return (habitat!=null and habitat.unsafe_at(at)) or (tunnels!=null and tunnels.unsafe_at(at)) or (vents_field!=null and vents_field.unsafe_at(at))

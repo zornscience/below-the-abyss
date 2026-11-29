@@ -583,14 +583,52 @@ func _verify_vents(game: ShelfPrototype) -> bool:
 	if not journey.vents() or journey.caves() or vessel.damage_system.get_maximum_depth_m()!=expected_rating or not solid or not open or not region or decoded!=OK:
 		push_error("RELEASE_VENTS_WIRING_FAIL region vents=%s rating=%s solid=%s open=%s saved=%s decoded=%s" % [journey.vents(),vessel.damage_system.get_maximum_depth_m(),solid,open,region,error_string(decoded)])
 		return false
+	if not _verify_vents_heat(game):
+		return false
 	vessel.global_position = FurnaceVentsLayout.SPAWN
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)
 	await journey.return_to_station()
-	if not journey.at_station() or journey.vents() or journey.vents_layout.visible:
+	if not journey.at_station() or journey.vents() or journey.vents_layout.visible or journey.vents_field.enabled:
 		push_error("RELEASE_VENTS_WIRING_FAIL anchor return save_status="+game.saves.status)
 		return false
 	print("RELEASE_VENTS_WIRING_PASS")
+	return true
+
+
+## FV-2 in this exact binary: the heat curtain's vents are live and in step in the vents, an eruption
+## makes the gap unsafe and damages the hull with a thermal cause, the cool bypass is never exposed, and
+## the vents run on their own rates. Plain statements only: assert() is stripped from exports.
+func _verify_vents_heat(game: ShelfPrototype) -> bool:
+	var field: FurnaceVentsField = game.journey.vents_field
+	if OS.get_cmdline_user_args().has("--break-vents-heat-wiring"): field.set_enabled(false)
+	var pools: SubmarineResourceSystem = game.submarine.resource_system
+	if not field.enabled or field.vents.size()!=FurnaceVentsLayout.CURTAIN_VENTS.size() or pools.configuration!=ChapterJourney.VENTS_RESOURCES:
+		push_error("RELEASE_VENTS_HEAT_WIRING_FAIL field enabled=%s vents=%d rates=%s" % [field.enabled,field.vents.size(),pools.configuration==ChapterJourney.VENTS_RESOURCES])
+		return false
+	var vessel: SubmarineController = game.submarine
+	var gap: Vector2 = Vector2(48300,10200)
+	vessel.global_position = gap
+	vessel.velocity = Vector2.ZERO
+	for step: int in range(200):
+		if field.vents[0].model.phase()==ThermalVentState.Phase.ERUPTING: break
+		for vent: ThermalVent in field.vents: vent.model.advance(0.1,false)
+	var in_step: bool = true
+	for vent: ThermalVent in field.vents: in_step = in_step and vent.model.phase()==ThermalVentState.Phase.ERUPTING
+	var hull: float = vessel.hull_system.hull
+	vessel.set_simulation_enabled(true)
+	field.vents[0].advance(1.0)
+	vessel.set_simulation_enabled(false)
+	var cool: bool = true
+	for at: Vector2 in FurnaceVentsLayout.cool_route():
+		for vent: ThermalVent in field.vents: cool = cool and not vent.exposes(at)
+	var damaged: bool = vessel.hull_system.hull<hull and String(vessel.hull_system.last_damage_source).begins_with("thermal/")
+	if not in_step or not game.journey.unsafe_at(gap) or not damaged or not cool:
+		push_error("RELEASE_VENTS_HEAT_WIRING_FAIL curtain in_step=%s unsafe=%s damaged=%s cool=%s" % [in_step,game.journey.unsafe_at(gap),damaged,cool])
+		return false
+	vessel.hull_system.restore_snapshot(vessel.hull_system.max_hull)
+	field.reset_session()
+	print("RELEASE_VENTS_HEAT_WIRING_PASS")
 	return true
 
 

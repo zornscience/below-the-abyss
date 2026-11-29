@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChoiceData" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/story/choice_data.gd" id="1"]
+[resource]
+script = ExtResource("1")
+stable_id = &"zone4-drill-sabotage"
+encounter_id = &"zone4-orison-drill"
+resonance_delta = 25
+exceptional_weight = true
+flags = Array[StringName]([&"zone4-drill-sabotaged", &"zone4-okafor-covers"])
+action_text = "Sabotage the drill"
+response_text = "You set Lantern-2's manipulator against the drill head's coupling and hold it there until the housing cracks. The bit stops. The Wardens break away and circle once before they go.\n\nWick: The thermal pulse below is still there. It is slower now.\n\nCrane: Orison has lost its drill head. Tethys will want to know how.\n\nOkafor: A pressure failure. I will put it in the report myself."

@@ -25,7 +25,7 @@ Everything here is checked against the repo or marked as unverified.
   (Twilight sonar/discovery wiring). `tools/lint_release_safety.py` enforces it.
 - **Debug-only tests prove nothing about release builds.** Every new wiring needs a `ReleaseSmoke` check
   (`scripts/playtesting/release_smoke.gd`, playtest export only) AND a negative `--break-*-wiring`
-  case that must fail. CI runs all of them (36 negatives as of HP-4).
+  case that must fail. CI runs all of them (37 negatives as of HP-5).
 - **Do not weaken assertions or raise timeouts to pass.** If a behaviour changes on purpose, say so in
   the commit (see the radio id test change).
 - **Wait for the PR's own CI to be green before merging.** PR #43 merged 30 s after a failed run.
@@ -128,13 +128,15 @@ human has played it** (`docs/testing/fv-6/README.md`).
 
 **Hollow Plain (Zone 5).** Planned in `docs/design/hollow-plain-brief.md` as HP-1 to HP-5 (decisions made by
 Claude under delegation, 2026-11-29). It goes past the Zone 4 checkpoint at the designer's request. **HP-1** (foundation) adds phase `plain`, a
-6,000 m fit, a graybox plain, entry after the vents data core and the drill decision, hidden behind
-`-- --hollow-plain` (`docs/testing/hp-1/README.md`). **HP-2** extends Twilight's sonar darkness to the plain with a darker
+6,000 m fit, a graybox plain, entry after the vents data core and the drill decision (hidden until HP-5
+turned it on) (`docs/testing/hp-1/README.md`). **HP-2** extends Twilight's sonar darkness to the plain with a darker
 profile and the plain's own rates (`docs/testing/hp-2/README.md`). **HP-3** adds radio silence (Halcyon voices held until
 the dock), Lantern-1 with Mara's final log (required) and two outposts that flicker in sonar
 (`docs/testing/hp-3/README.md`). **HP-4** adds the Warden's light challenge: answer with the three caves
 marks (+15) or drive it off (-15, no pulse); a distrusted vessel gets no hint and a wait after a wrong answer
-(`docs/testing/hp-4/README.md`).
+(`docs/testing/hp-4/README.md`). **HP-5** closes the chapter: a derived plain debrief with the radio
+restored and a Zone 6 teaser, and the descent **on by default** (`-- --no-hollow-plain` hides it). The chapter is
+built end to end and **no human has played it** (`docs/testing/hp-5/README.md`).
 
 **Fixed hazard (2026-11-27, PR #69).** A release export segfaulted when a scene change landed in the same
 frame as deferred UI callbacks (tutorial layout, accessibility reflow, story-read reset, recovery

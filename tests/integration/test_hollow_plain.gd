@@ -96,15 +96,16 @@ func test_descent_is_refused_from_the_field_and_without_a_full_restock() -> void
 	assert_eq(game.saves.transfer_chapter("plain",false),ERR_UNAVAILABLE,"arrival is fully supplied")
 	assert_eq(game.saves.transfer_chapter("vents",true),OK)
 	assert_eq(game.saves.transfer_chapter("plain",true),ERR_UNAVAILABLE,"only from Halcyon")
-func test_the_dock_offers_the_descent_only_with_the_foundation_flag() -> void:
+## Rewritten on purpose in HP-5: the descent was hidden behind a foundation flag, and is now on by default.
+func test_the_dock_offers_the_descent_by_default_and_the_facilitator_flag_hides_it() -> void:
 	await _finish_vents()
-	assert_false(game.journey.plain_entry_available(),"hidden in a normal launch")
+	assert_true(game.journey.plain_entry_available(),"offered in a normal launch")
 	game.revision.ui.show_dock()
-	assert_null(game.revision.ui.find_child("PlainDescent",true,false))
-	game.journey.plain_entry_enabled = true
-	assert_true(game.journey.plain_entry_available())
+	assert_not_null(game.revision.ui.find_child("PlainDescent",true,false))
+	game.journey.plain_entry_enabled = false
 	game.revision.ui.show_dock()
-	assert_not_null(game.revision.ui.find_child("PlainDescent",true,false),"the flagged dock offers the descent")
+	await get_tree().process_frame  # the rebuilt dock frees its old buttons at the end of the frame
+	assert_null(game.revision.ui.find_child("PlainDescent",true,false),"--no-hollow-plain hides it")
 # ---------------------------------------------------------------- phase and save
 func test_descent_commits_a_valid_plain_checkpoint_pressure_fit_and_region() -> void:
 	await _finish_vents()

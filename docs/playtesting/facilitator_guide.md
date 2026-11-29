@@ -47,8 +47,15 @@ unplaytested). To stop a session at the caves, add a second switch:
 ./below-the-abyss.x86_64 -- --no-furnace-vents
 ```
 
-Both switches can be passed together to stop at Twilight. The vents debrief's last line mentions a region that
-is not playable (the Hollow Plain); record any confusion about that.
+Scanning the drone's data core in the vents and deciding the drill then makes the dock offer the Hollow Plain
+(Zone 5, also unplaytested). To stop a session at the vents, add:
+
+```sh
+./below-the-abyss.x86_64 -- --no-hollow-plain
+```
+
+The switches can be combined to stop at any earlier chapter. The plain debrief's last line mentions a region that is
+not playable (the Lumen Gardens); record any confusion about that.
 
 ## Consistent observation
 

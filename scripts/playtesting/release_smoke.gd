@@ -589,6 +589,8 @@ func _verify_vents(game: ShelfPrototype) -> bool:
 		return false
 	if not await _verify_vents_site(game):
 		return false
+	if not _verify_vents_drill(game):
+		return false
 	vessel.global_position = FurnaceVentsLayout.SPAWN
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)
@@ -707,6 +709,35 @@ func _verify_vents_site(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_VENTS_SITE_WIRING_FAIL scan requested=%s completed=%s saved=%s decoded=%s" % [error_string(requested),game.research.is_completed(required),saved,error_string(decoded)])
 		return false
 	print("RELEASE_VENTS_SITE_WIRING_PASS")
+	return true
+
+
+## FV-5 in this exact binary: with the data core recorded, the drill head offers the choice through its real
+## page, Sabotage scores +25 Resonance with its flags, and the checkpoint the schema accepts holds it.
+## Plain statements only: assert() is stripped from exports.
+func _verify_vents_drill(game: ShelfPrototype) -> bool:
+	var drill: FurnaceVentsDrill = game.journey.vents_drill
+	if OS.get_cmdline_user_args().has("--break-vents-drill-wiring"): drill.set_enabled(false)
+	var vessel: SubmarineController = game.submarine
+	vessel.global_position = FurnaceVentsDrill.HEAD+Vector2(-120,-150)
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(false)
+	var ui: Node = game.revision.ui
+	if game.story.definition(FurnaceVentsDrill.SABOTAGE)==null or game.story.definition(FurnaceVentsDrill.DEFEND)==null or not drill.interact() or ui.find_child("SabotageDrill",true,false)==null or ui.find_child("DefendDrill",true,false)==null:
+		push_error("RELEASE_VENTS_DRILL_WIRING_FAIL page enabled=%s near=%s" % [drill.enabled,drill.near_head()])
+		return false
+	var before: int = game.story.resonance()
+	(ui.find_child("SabotageDrill",true,false) as Button).pressed.emit()
+	var stored: Variant = JSON.parse_string(FileAccess.get_file_as_string(game.saves.store.path))
+	var decoded: Error = ExpeditionSchema.decode(stored.duplicate(true)).error if stored is Dictionary else ERR_INVALID_DATA
+	var saved: bool = stored is Dictionary and String(FurnaceVentsDrill.SABOTAGE) in stored.story.decisions
+	if not drill.sabotaged() or game.story.resonance()!=before+25 or not game.story.has_flag(&"zone4-drill-sabotaged") or not saved or decoded!=OK:
+		push_error("RELEASE_VENTS_DRILL_WIRING_FAIL sabotage decided=%s resonance=%d saved=%s decoded=%s" % [drill.sabotaged(),game.story.resonance(),saved,error_string(decoded)])
+		return false
+	var done: Button = ui.find_child("ReturnFromDrill",true,false) as Button
+	if done!=null: done.pressed.emit()
+	vessel.set_simulation_enabled(false)
+	print("RELEASE_VENTS_DRILL_WIRING_PASS")
 	return true
 
 

@@ -114,10 +114,19 @@ static func valid_id(id: String) -> bool:
 	var pattern: RegEx = RegEx.new()
 	pattern.compile("^[a-z0-9]+(-[a-z0-9]+)*$")
 	return pattern.search(id)!=null
+## HP-3 radio silence: while set, a message whose source this returns true for is held, not shown, and is
+## delivered by release_held() later. Nothing is dropped. Empty means every message is delivered at once.
+var hold: Callable = Callable()
+var held: Array[Dictionary] = []
 func enqueue(id: String,body: String,source: String = "Shelf Base",urgent: bool = false) -> void:
 	if texts.has(id): return
 	if not valid_id(id) or body.is_empty():
 		push_warning("Radio message rejected, malformed id or empty body: "+id)
+		return
+	if hold.is_valid() and bool(hold.call(source)):
+		for item: Dictionary in held:
+			if item.id==id: return
+		held.append({"id":id,"body":body,"source":source,"urgent":urgent})
 		return
 	texts[id] = body
 	sources[id] = source
@@ -129,6 +138,12 @@ func enqueue(id: String,body: String,source: String = "Shelf Base",urgent: bool 
 		if id not in _previewed: _previewed.append(id)
 		_remaining = PREVIEW_SECONDS
 	refresh()
+## Stop holding and deliver everything held, in the order it arrived.
+func release_held() -> void:
+	hold = Callable()
+	var waiting: Array[Dictionary] = held.duplicate()
+	held.clear()
+	for item: Dictionary in waiting: enqueue(item.id,item.body,item.source,item.urgent)
 func contains_message(id: String) -> bool:
 	return id in pending
 func _next_preview() -> void:

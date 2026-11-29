@@ -811,6 +811,8 @@ func _verify_plain(game: ShelfPrototype) -> bool:
 		return false
 	if not _verify_plain_dark(game):
 		return false
+	if not await _verify_plain_site(game):
+		return false
 	vessel.global_position = HollowPlainLayout.SPAWN
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)
@@ -842,6 +844,43 @@ func _verify_plain_dark(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_PLAIN_DARK_WIRING_FAIL echo pinged=%s" % error_string(pinged))
 		return false
 	print("RELEASE_PLAIN_DARK_WIRING_PASS")
+	return true
+
+
+## HP-3 in this exact binary: in the plain a Halcyon message is held while Wick's is delivered, the four plain
+## records are live, and scanning Mara's final log through the real scanner commits a checkpoint the schema
+## accepts and shows its text. Plain statements only: assert() is stripped from exports.
+func _verify_plain_site(game: ShelfPrototype) -> bool:
+	var site: HollowPlainSite = game.journey.plain_site
+	if OS.get_cmdline_user_args().has("--break-plain-site-wiring"): site.set_enabled(false)
+	var radio: RadioNotifications = game.revision.ui.notifications
+	radio.enqueue("release-plain-okafor","Okafor: release smoke.","Okafor")
+	radio.enqueue("release-plain-wick","Wick: release smoke.","Wick")
+	var silent: bool = not radio.texts.has("release-plain-okafor") and radio.texts.has("release-plain-wick")
+	var live: bool = site.enabled and HollowPlainData.ids().size()==4
+	for id: StringName in HollowPlainData.ids():
+		var target: ScientificScanTarget = game.region.get_node_or_null(String(id)) as ScientificScanTarget
+		live = live and game.research.definition(id)!=null and target!=null and target.scan_enabled
+	if not silent or not live:
+		push_error("RELEASE_PLAIN_SITE_WIRING_FAIL silent=%s live=%s" % [silent,live])
+		return false
+	var vessel: SubmarineController = game.submarine
+	var required: StringName = HollowPlainData.REQUIRED
+	vessel.global_position = HollowPlainData.record(required).at-Vector2(90,0)
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(true)
+	await get_tree().physics_frame
+	var requested: Error = vessel.scanner.request_scan(required)
+	var advanced: Error = vessel.scanner.advance(5.0)
+	vessel.set_simulation_enabled(false)
+	var stored: Variant = JSON.parse_string(FileAccess.get_file_as_string(game.saves.store.path))
+	var decoded: Error = ExpeditionSchema.decode(stored.duplicate(true)).error if stored is Dictionary else ERR_INVALID_DATA
+	var saved: bool = stored is Dictionary and String(required) in stored.progress.research
+	var text: String = String(radio.texts.get(String(required),""))
+	if requested!=OK or advanced!=OK or not saved or decoded!=OK or text!=String(HollowPlainData.record(required).text):
+		push_error("RELEASE_PLAIN_SITE_WIRING_FAIL scan requested=%s saved=%s decoded=%s" % [error_string(requested),saved,error_string(decoded)])
+		return false
+	print("RELEASE_PLAIN_SITE_WIRING_PASS")
 	return true
 
 

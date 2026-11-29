@@ -33,6 +33,7 @@ var vents_field: FurnaceVentsField
 var vents_drones: FurnaceDrones
 var vents_site: FurnaceVentsSite
 var vents_guide: FurnaceVentsGuide
+var vents_drill: FurnaceVentsDrill
 ## FV-1 is a foundation build: the vents descent is hidden unless a facilitator launches with --furnace-vents.
 ## FV-6 turns it on by default, as DC-6 did for the caves.
 var vents_entry_enabled: bool = OS.get_cmdline_user_args().has("--furnace-vents")
@@ -119,6 +120,9 @@ func setup(game: ShelfPrototype) -> void:
 	vents_site = FurnaceVentsSite.new()
 	vents_layout.add_child(vents_site)
 	vents_site.setup(scene,self)
+	vents_drill = FurnaceVentsDrill.new()
+	vents_layout.add_child(vents_drill)
+	vents_drill.setup(scene,self)
 	state = scene.saves._state.journey.duplicate(true)
 	scene.expedition_log.finish_available = can_finish
 	scene.expedition_log.finish_requested.connect(offer_finish)
@@ -155,7 +159,8 @@ func vents_entry_available() -> bool:
 func refresh_vents_guide() -> void:
 	vents_guide.set_enabled(vents() and FurnaceVentsGuide.available(scene.story))
 func vents_guidance() -> String:
-	if vents_site.is_required_done(): return "✓ Crane's messages recorded · the drill log, Mara's log and two vent records are optional · return to the anchor when ready"
+	if vents_site.is_required_done() and not vents_drill.resolved(): return "✓ Crane's messages recorded · decide at Orison's drill head, where the Wardens are attacking · the other records are optional"
+	if vents_site.is_required_done(): return "✓ Crane's messages recorded · the drill is decided · the other records are optional · return to the anchor when ready"
 	return "◇ Reach the drone wreck in the east and scan its data core · cross the heat curtain between pulses or take the cool bypass · keep the sonar quiet near drones"
 ## The Halcyon debrief for the caves: derived, never saved, offered once Mara's required log is recorded.
 func caves_debrief_available() -> bool:
@@ -301,6 +306,7 @@ func prepare(value: Dictionary) -> void:
 	vents_field.set_enabled(vents())
 	vents_drones.set_enabled(vents())
 	vents_site.set_enabled(vents())
+	vents_drill.set_enabled(vents())
 	refresh_vents_guide()
 	caves_tunnels.set_enabled(caves())
 	caves_site.set_enabled(caves())

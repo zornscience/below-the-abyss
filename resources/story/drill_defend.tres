@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChoiceData" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/story/choice_data.gd" id="1"]
+[resource]
+script = ExtResource("1")
+stable_id = &"zone4-drill-defend"
+encounter_id = &"zone4-orison-drill"
+resonance_delta = -25
+exceptional_weight = true
+flags = Array[StringName]([&"zone4-drill-defended", &"zone4-wardens-hostile"])
+action_text = "Defend the drill with a sonic pulse"
+response_text = "Lantern-2's pulse rolls through the water. The Wardens recoil from the drill head and scatter into the dark, and one of them turns back to look at you before it goes.\n\nWick: They know which vessel did that.\n\nCrane: Orison is still drilling. Tethys will remember this, and so will I.\n\nOkafor: So will they."

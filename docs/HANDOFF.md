@@ -25,7 +25,7 @@ Everything here is checked against the repo or marked as unverified.
   (Twilight sonar/discovery wiring). `tools/lint_release_safety.py` enforces it.
 - **Debug-only tests prove nothing about release builds.** Every new wiring needs a `ReleaseSmoke` check
   (`scripts/playtesting/release_smoke.gd`, playtest export only) AND a negative `--break-*-wiring`
-  case that must fail. CI runs all of them (30 negatives as of FV-4).
+  case that must fail. CI runs all of them (31 negatives as of FV-5).
 - **Do not weaken assertions or raise timeouts to pass.** If a behaviour changes on purpose, say so in
   the commit (see the radio id test change).
 - **Wait for the PR's own CI to be green before merging.** PR #43 merged 30 s after a failed run.
@@ -117,7 +117,9 @@ under a curtain wall, a longer cool bypass, Orison's drill string as the landmar
 battery and oxygen rates (`docs/testing/fv-2/README.md`). **FV-3** adds two avoid-only Tethys drones that hear pings, pursue and
 damage on contact, cannot be destroyed and ignore blasts (`docs/testing/fv-3/README.md`). **FV-4** adds five records
 (the drone data core with Crane's messages is required), and the crystal payoff: Listener lights on the cool
-bypass for a left crystal, one Keeper line for a taken one. All text is draft (`docs/testing/fv-4/README.md`).
+bypass for a left crystal, one Keeper line for a taken one. All text is draft (`docs/testing/fv-4/README.md`). **FV-5** adds the drill choice at Orison's drill head after the data core:
+Sabotage (+25, `zone4-drill-sabotaged`) or Defend (-25, `zone4-wardens-hostile`), with a staged, drawn
+Warden attack and no fight (`docs/testing/fv-5/README.md`).
 
 **Fixed hazard (2026-11-27, PR #69).** A release export segfaulted when a scene change landed in the same
 frame as deferred UI callbacks (tutorial layout, accessibility reflow, story-read reset, recovery

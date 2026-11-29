@@ -398,6 +398,13 @@ func commit_story(value: Dictionary, choice_id: StringName) -> Error:
 			if not _scene.journey.caves_shrine.near_shrine(): return ERR_UNAUTHORIZED
 			if not position_clear(_scene.submarine.global_position,_scene.submarine.rotation) or _scene.submarine.hull_system.hull<=0: return ERR_UNAVAILABLE
 			candidate.player = snapshot().player
+		if choice.encounter_id==FurnaceVentsDrill.ENCOUNTER:
+			# The drill decision (FV-5): only in the vents, only at the drill head, only after the data core,
+			# only in clear water with a hull, and never inside a heat-curtain pulse or other hazard.
+			if _scene.journey==null or not _scene.journey.vents(): return ERR_UNAVAILABLE
+			if not _scene.journey.vents_drill.near_head() or not _scene.research.is_completed(FurnaceVentsData.REQUIRED): return ERR_UNAUTHORIZED
+			if not position_clear(_scene.submarine.global_position,_scene.submarine.rotation) or _scene.submarine.hull_system.hull<=0 or _scene.journey.unsafe_at(_scene.submarine.global_position): return ERR_UNAVAILABLE
+			candidate.player = snapshot().player
 			candidate.route = snapshot().route
 		if choice.research_record_id!=&"" and String(choice.research_record_id) not in candidate.progress.research:
 			candidate.progress.research.append(String(choice.research_record_id))

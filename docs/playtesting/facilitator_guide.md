@@ -38,8 +38,17 @@ engine's `--` separator, so the game (not the engine) reads it:
 ```
 
 On Windows use `below-the-abyss.exe -- --no-drowned-caves`. Without it, a participant who finishes Twilight may
-descend; note in the worksheet whether they did, how long the oxygen tank felt, and where they were stuck. The
-caves debrief's last line mentions a region that is not playable; record any confusion about that.
+descend; note in the worksheet whether they did, how long the oxygen tank felt, and where they were stuck.
+
+Recording Mara's required log in the caves then makes the dock offer the Furnace Vents (Zone 4, also
+unplaytested). To stop a session at the caves, add a second switch:
+
+```sh
+./below-the-abyss.x86_64 -- --no-furnace-vents
+```
+
+Both switches can be passed together to stop at Twilight. The vents debrief's last line mentions a region that
+is not playable (the Hollow Plain); record any confusion about that.
 
 ## Consistent observation
 

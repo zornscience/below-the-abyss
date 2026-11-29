@@ -405,6 +405,10 @@ func commit_story(value: Dictionary, choice_id: StringName) -> Error:
 			if not _scene.journey.vents_drill.near_head() or not _scene.research.is_completed(FurnaceVentsData.REQUIRED): return ERR_UNAUTHORIZED
 			if not position_clear(_scene.submarine.global_position,_scene.submarine.rotation) or _scene.submarine.hull_system.hull<=0 or _scene.journey.unsafe_at(_scene.submarine.global_position): return ERR_UNAVAILABLE
 			candidate.player = snapshot().player
+			# FV-6: Tethys pays one research point for the defence, in the same atomic write as the decision,
+			# so the point can never exist without the decision or go missing after it. Sabotage pays nothing.
+			if choice_id==FurnaceVentsDrill.DEFEND and "tethys-drill-defence" not in candidate.prototype.campaign.awards:
+				candidate.prototype.campaign.awards.append("tethys-drill-defence")
 			candidate.route = snapshot().route
 		if choice.research_record_id!=&"" and String(choice.research_record_id) not in candidate.progress.research:
 			candidate.progress.research.append(String(choice.research_record_id))
@@ -413,7 +417,9 @@ func commit_story(value: Dictionary, choice_id: StringName) -> Error:
 	if _scene.chapter!=null and _scene.chapter.active and choice_id!=&"":
 		var definition: ChoiceData = _scene.story.definition(choice_id)
 		if definition.research_record_id!=&"": awards.append(definition.research_record_id)
-	return _write(candidate,"Story decision saved with expedition progress.",awards)
+	var written: Error = _write(candidate,"Story decision saved with expedition progress.",awards)
+	if written==OK and choice_id==FurnaceVentsDrill.DEFEND: _scene.revision.restore(_state.prototype)
+	return written
 
 func commit_research_checkpoint(proposed: Array[StringName]) -> Error:
 	# Evidence recovery is an explicit, safe local checkpoint, not a periodic autosave.

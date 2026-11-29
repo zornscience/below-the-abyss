@@ -541,7 +541,7 @@ func _verify_caves_debrief(game: ShelfPrototype) -> bool:
 	var text: String = game.journey.caves_debrief_text()
 	var page: String = "\n".join(shown)
 	var calibration: String = "%.0f units farther" % DrownedCavesData.CALIBRATION.sonar_range_bonus
-	if not text.contains("The Furnace Vents are the next investigation") or not text.contains(calibration) or ui.find_child("CavesDebriefBack",true,false)==null or not page.contains(text.substr(0,40)):
+	if not text.contains("to the Furnace Vents below the caves") or not text.contains(calibration) or ui.find_child("CavesDebriefBack",true,false)==null or not page.contains(text.substr(0,40)):
 		push_error("RELEASE_CAVES_DEBRIEF_WIRING_FAIL page")
 		return false
 	(ui.find_child("CavesDebriefBack",true,false) as Button).pressed.emit()
@@ -553,20 +553,25 @@ func _verify_caves_debrief(game: ShelfPrototype) -> bool:
 
 
 ## FV-1 in this exact binary: with Mara's required cave log recorded, the vents descent is hidden in a
-## normal launch, offered once the foundation flag is set, and the real descent commits a vents checkpoint
+## launch only when the facilitator flag turns it off, offered by default (FV-6), and the real descent commits a vents checkpoint
 ## the schema accepts, with the 4,000 m pressure fit, solid geometry and a working anchor return.
 ## Plain statements only: assert() is stripped from exports.
 func _verify_vents(game: ShelfPrototype) -> bool:
 	var journey: ChapterJourney = game.journey
 	var ui: Node = game.revision.ui
+	# Not set here: the descent must be on by default in this exact export (FV-6).
 	game.revision.ui.show_dock()
-	if journey.vents_entry_available() or ui.find_child("VentsDescent",true,false)!=null:
-		push_error("RELEASE_VENTS_WIRING_FAIL offered without the foundation flag")
-		return false
-	journey.vents_entry_enabled = true
-	game.revision.ui.show_dock()
-	if not journey.vents_unlocked() or ui.find_child("VentsDescent",true,false)==null:
+	if not journey.vents_entry_available() or not journey.vents_unlocked() or ui.find_child("VentsDescent",true,false)==null:
 		push_error("RELEASE_VENTS_WIRING_FAIL entry offer")
+		return false
+	journey.vents_entry_enabled = false
+	game.revision.ui.show_dock()
+	# The rebuilt dock frees its old buttons at the end of the frame.
+	await get_tree().process_frame
+	var hidden: bool = ui.find_child("VentsDescent",true,false)==null
+	journey.vents_entry_enabled = true
+	if not hidden:
+		push_error("RELEASE_VENTS_WIRING_FAIL the facilitator flag does not hide the descent")
 		return false
 	await journey.descend_vents()
 	if OS.get_cmdline_user_args().has("--break-vents-wiring"): journey.vents_layout.set_enabled(false)
@@ -597,6 +602,8 @@ func _verify_vents(game: ShelfPrototype) -> bool:
 	await journey.return_to_station()
 	if not journey.at_station() or journey.vents() or journey.vents_layout.visible or journey.vents_field.enabled or journey.vents_drones.enabled:
 		push_error("RELEASE_VENTS_WIRING_FAIL anchor return save_status="+game.saves.status)
+		return false
+	if not await _verify_vents_debrief(game):
 		return false
 	print("RELEASE_VENTS_WIRING_PASS")
 	return true
@@ -738,6 +745,34 @@ func _verify_vents_drill(game: ShelfPrototype) -> bool:
 	if done!=null: done.pressed.emit()
 	vessel.set_simulation_enabled(false)
 	print("RELEASE_VENTS_DRILL_WIRING_PASS")
+	return true
+
+
+## FV-6 in this exact binary: back at Halcyon after the data core and a sabotaged drill, the dock offers the
+## vents debrief through its real button, the page shows the derived text with the withheld allowance and the
+## Zone 5 teaser, and showing it changes no saved file. Plain statements only.
+func _verify_vents_debrief(game: ShelfPrototype) -> bool:
+	if OS.get_cmdline_user_args().has("--break-vents-debrief-wiring"): game.journey.vents_debrief_enabled = false
+	var ui: Node = game.revision.ui
+	game.revision.ui.show_dock()
+	await get_tree().process_frame
+	var button: Button = ui.find_child("VentsDebrief",true,false) as Button
+	if button==null or not game.journey.vents_debrief_available():
+		push_error("RELEASE_VENTS_DEBRIEF_WIRING_FAIL dock button")
+		return false
+	var before: String = FileAccess.get_file_as_string(game.saves.store.path)
+	button.pressed.emit()
+	var shown: PackedStringArray = []
+	for node: Node in ui.radio_page.find_children("*","Label",true,false): shown.append((node as Label).text)
+	var text: String = game.journey.vents_debrief_text()
+	if not text.contains("The Hollow Plain is the next investigation") or not text.contains("no allowance for the Furnace Vents") or ui.find_child("VentsDebriefBack",true,false)==null or not "\n".join(shown).contains(text.substr(0,40)):
+		push_error("RELEASE_VENTS_DEBRIEF_WIRING_FAIL page")
+		return false
+	(ui.find_child("VentsDebriefBack",true,false) as Button).pressed.emit()
+	if FileAccess.get_file_as_string(game.saves.store.path)!=before:
+		push_error("RELEASE_VENTS_DEBRIEF_WIRING_FAIL wrote a checkpoint")
+		return false
+	print("RELEASE_VENTS_DEBRIEF_WIRING_PASS")
 	return true
 
 

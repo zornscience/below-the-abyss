@@ -1,7 +1,13 @@
 class_name TwilightVisibility
 extends Node
 ## One screen pass; cached collision outlines. Never changes gameplay eligibility.
-var profile: TwilightVisibilityProfile = preload("res://resources/balance/twilight_visibility.tres")
+## HP-2: the same darkness covers the Hollow Plain, with its own darker profile and its own outlines.
+const TWILIGHT_PROFILE: TwilightVisibilityProfile = preload("res://resources/balance/twilight_visibility.tres")
+const PLAIN_PROFILE: TwilightVisibilityProfile = preload("res://resources/balance/hollow_plain_visibility.tres")
+var profile: TwilightVisibilityProfile = TWILIGHT_PROFILE
+## Smoke-test seam: the release smoke clears this to prove the plain's darkness is wired.
+var plain_enabled: bool = true
+var _source: Node2D
 var scene: ShelfPrototype
 var veil: CanvasLayer
 var edges: CanvasLayer
@@ -21,8 +27,9 @@ var _epoch: int = 0
 var _sample: float = 0.0
 var _distance: float = INF
 func setup(game: ShelfPrototype) -> Error:
-	if not profile.is_valid(): return ERR_INVALID_PARAMETER
+	if not TWILIGHT_PROFILE.is_valid() or not PLAIN_PROFILE.is_valid(): return ERR_INVALID_PARAMETER
 	scene = game
+	_source = scene.journey.layout
 	for child: Node in scene.chapter.get_children():
 		if child is SubmarineHeadlight: headlight = child as SubmarineHeadlight
 	pings.resize(8)
@@ -81,15 +88,31 @@ func _sonar_state_changed() -> void:
 		clear_echoes()
 func clear_echoes() -> void:
 	for index: int in range(8): speeds[index] = 0
+## True in a region this darkness covers: the Twilight Shelf, or the Hollow Plain (HP-2).
+func covers() -> bool:
+	return scene.journey.active() or (plain_enabled and scene.journey.plain())
+## The layout whose outlines and transform the darkness follows.
+func source() -> Node2D:
+	return scene.journey.plain_layout if scene.journey.plain() else scene.journey.layout
+## Switch profile and outlines when the covered region changes. Cheap when nothing changed.
+func _follow_region() -> void:
+	var wanted: Node2D = source()
+	if wanted==_source: return
+	_source = wanted
+	profile = PLAIN_PROFILE if wanted==scene.journey.plain_layout else TWILIGHT_PROFILE
+	clear_echoes()
+	rebuild_contours()
+	_preferences()
 func _ping(event: AcousticEvent) -> void:
-	if not scene.journey.active(): return
+	if not covers(): return
 	pings[slot] = Vector4(event.origin.x,event.origin.y,0,event.range_units)
 	starts[slot] = event.simulation_time
 	speeds[slot] = scene.submarine.sonar.pulse_speed(event.event_id)
 	slot = (slot+1)%8
 func _process(delta: float) -> void:
 	if scene==null: return
-	_active = scene.journey.active() and (scene.get_node("WorldRoot") as Node2D).visible
+	_follow_region()
+	_active = covers() and (scene.get_node("WorldRoot") as Node2D).visible
 	veil.visible = _active
 	edges.visible = _active
 	status.visible = _active and not status.text.is_empty()
@@ -102,7 +125,7 @@ func _process(delta: float) -> void:
 	# Presentation samples the existing sonar simulation clock; pause freezes it.
 	status.position = Vector2(16,scene.get_viewport().get_visible_rect().size.y-145)
 	var canvas: Transform2D = scene.get_viewport().get_canvas_transform()
-	contours.transform = canvas * scene.journey.layout.global_transform
+	contours.transform = canvas * _source.global_transform
 	for shader: ShaderMaterial in shaders:
 		var inverse: Transform2D = canvas.affine_inverse()
 		shader.set_shader_parameter("screen_to_world",Transform3D(Basis(Vector3(inverse.x.x,inverse.x.y,0),Vector3(inverse.y.x,inverse.y.y,0),Vector3(0,0,1)),Vector3(inverse.origin.x,inverse.origin.y,0)))
@@ -130,12 +153,13 @@ func rebuild_contours() -> void:
 	for child: Node in contours.get_children():
 		contours.remove_child(child)
 		child.free()
-	for candidate: Node in scene.journey.layout.find_children("*","CollisionPolygon2D",true,false):
+	if _source==null: _source = scene.journey.layout
+	for candidate: Node in _source.find_children("*","CollisionPolygon2D",true,false):
 		var boundary: CollisionPolygon2D = candidate as CollisionPolygon2D
 		if not boundary.get_parent() is StaticBody2D: continue
 		var line: Line2D = Line2D.new()
 		line.points = boundary.polygon
-		line.transform = scene.journey.layout.global_transform.affine_inverse()*boundary.global_transform
+		line.transform = _source.global_transform.affine_inverse()*boundary.global_transform
 		line.closed = true
 		line.width = 2.0
 		line.material = edge_material

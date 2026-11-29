@@ -809,6 +809,8 @@ func _verify_plain(game: ShelfPrototype) -> bool:
 	if not journey.plain() or vessel.damage_system.get_maximum_depth_m()!=expected_rating or not solid or not open or not region or decoded!=OK:
 		push_error("RELEASE_PLAIN_WIRING_FAIL region plain=%s rating=%s solid=%s open=%s saved=%s decoded=%s" % [journey.plain(),vessel.damage_system.get_maximum_depth_m(),solid,open,region,error_string(decoded)])
 		return false
+	if not _verify_plain_dark(game):
+		return false
 	vessel.global_position = HollowPlainLayout.SPAWN
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)
@@ -817,6 +819,29 @@ func _verify_plain(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_PLAIN_WIRING_FAIL anchor return save_status="+game.saves.status)
 		return false
 	print("RELEASE_PLAIN_WIRING_PASS")
+	return true
+
+
+## HP-2 in this exact binary: the sonar darkness covers the plain with the plain's profile and outlines, a real
+## ping is recorded as an echo there, and the plain runs on its own rates. Plain statements only.
+func _verify_plain_dark(game: ShelfPrototype) -> bool:
+	var view: TwilightVisibility = game.journey.visibility
+	if OS.get_cmdline_user_args().has("--break-plain-dark-wiring"): view.plain_enabled = false
+	var vessel: SubmarineController = game.submarine
+	vessel.global_position = HollowPlainLayout.SPAWN
+	view._process(0.0)
+	var outlines: bool = view.contours.get_child_count()>=game.journey.plain_layout.bodies.size()
+	if not view.covers() or view.source()!=game.journey.plain_layout or view.profile!=TwilightVisibility.PLAIN_PROFILE or not view.veil.visible or not outlines or vessel.resource_system.configuration!=ChapterJourney.PLAIN_RESOURCES:
+		push_error("RELEASE_PLAIN_DARK_WIRING_FAIL covers=%s outlines=%s rates=%s" % [view.covers(),outlines,vessel.resource_system.configuration==ChapterJourney.PLAIN_RESOURCES])
+		return false
+	vessel.set_simulation_enabled(true)
+	var pinged: Error = vessel.sonar.request_ping()
+	var echoed: bool = view.speeds[(view.slot+7)%8]>0.0
+	vessel.set_simulation_enabled(false)
+	if pinged!=OK or not echoed:
+		push_error("RELEASE_PLAIN_DARK_WIRING_FAIL echo pinged=%s" % error_string(pinged))
+		return false
+	print("RELEASE_PLAIN_DARK_WIRING_PASS")
 	return true
 
 

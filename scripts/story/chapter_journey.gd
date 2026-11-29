@@ -11,6 +11,8 @@ const PLAIN_PRESSURE_FIT: ExpeditionPressureFit = preload("res://resources/story
 const CAVES_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/drowned_caves_resources.tres")
 ## FV-2: heat loads the cooling plant, so the vents drain battery faster; oxygen sits between Twilight and the caves.
 const VENTS_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/furnace_vents_resources.tres")
+## HP-2: the plain's own rates. Darkness, not air, is its pressure, so oxygen sits just above Twilight's.
+const PLAIN_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/hollow_plain_resources.tres")
 var scene: ShelfPrototype
 var tunnels: TwilightTunnels
 var habitat: TwilightHabitat
@@ -64,7 +66,7 @@ func setup(game: ShelfPrototype) -> void:
 	set_physics_process(false)
 	var title: Label = scene.route_menu.find_child("Title",true,false) as Label
 	_pause_title = title.text if title!=null else "EXPEDITION / PAUSED"
-	assert(PRESSURE_FIT.is_valid() and CAVES_PRESSURE_FIT.is_valid() and VENTS_PRESSURE_FIT.is_valid() and PLAIN_PRESSURE_FIT.is_valid() and CAVES_RESOURCES.is_valid() and VENTS_RESOURCES.is_valid())
+	assert(PRESSURE_FIT.is_valid() and CAVES_PRESSURE_FIT.is_valid() and VENTS_PRESSURE_FIT.is_valid() and PLAIN_PRESSURE_FIT.is_valid() and CAVES_RESOURCES.is_valid() and VENTS_RESOURCES.is_valid() and PLAIN_RESOURCES.is_valid())
 	layout = TwilightShelfLayout.new()
 	scene.region.add_child(layout)
 	layout.configure(scene.chapter.dressing.rocks._paint)
@@ -176,7 +178,7 @@ func plain_unlocked() -> bool:
 func plain_entry_available() -> bool:
 	return plain_entry_enabled and at_station() and plain_unlocked()
 func plain_guidance() -> String:
-	return "◇ Foundation build · the plain runs east from the anchor · no objectives yet · return to the anchor for Halcyon"
+	return "◇ Near-total darkness · ping to see the terrain · the plain runs east from the anchor · no objectives yet"
 func offer_plain() -> void:
 	if not plain_entry_available(): return
 	_show("THE HOLLOW PLAIN / DESCENT","Lantern-2 will be serviced and refitted with a 6,000 m pressure baseline, then lowered to the plain anchor at about 4,200 m. This is a foundation build: the plain is open to explore and has no objectives yet. The plain anchor returns you to Halcyon.","Descend",descend_plain,&"BeginPlain")
@@ -320,7 +322,7 @@ func resume_expedition() -> void:
 	await _transfer("twilight",false)
 func _arrival_notice(phase: String) -> void:
 	if phase=="plain":
-		scene.revision.ui.notifications.enqueue("plain-arrival","Lantern-2 is at the plain anchor. Flat sediment in every direction, and almost no light. This build has no objectives here yet. The anchor returns to Halcyon.","Wick")
+		scene.revision.ui.notifications.enqueue("plain-arrival","Lantern-2 is at the plain anchor. Flat sediment in every direction, and almost no light. The headlight reaches a few metres; a sonar ping shows the terrain for a few seconds. This build has no objectives here yet. The anchor returns to Halcyon.","Wick")
 		return
 	if phase=="vents":
 		var reaction: String = FurnaceVentsGuide.reaction(scene.story)
@@ -375,7 +377,7 @@ func prepare(value: Dictionary) -> void:
 	hunt.set_enabled(active())
 	expedition.set_enabled(active())
 	var pools: SubmarineResourceSystem = scene.submarine.resource_system
-	var profile: SubmarineResourceConfig = CAVES_RESOURCES if caves() else (VENTS_RESOURCES if vents() else (preload("res://resources/balance/twilight_resources.tres") if active() else _shallow_resources))
+	var profile: SubmarineResourceConfig = CAVES_RESOURCES if caves() else (VENTS_RESOURCES if vents() else (PLAIN_RESOURCES if plain() else (preload("res://resources/balance/twilight_resources.tres") if active() else _shallow_resources)))
 	if pools.configuration!=profile:
 		var battery: float = pools.battery
 		var oxygen: float = pools.oxygen

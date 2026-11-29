@@ -767,7 +767,7 @@ func _verify_vents_debrief(game: ShelfPrototype) -> bool:
 	var shown: PackedStringArray = []
 	for node: Node in ui.radio_page.find_children("*","Label",true,false): shown.append((node as Label).text)
 	var text: String = game.journey.vents_debrief_text()
-	if not text.contains("The Hollow Plain is the next investigation") or not text.contains("no allowance for the Furnace Vents") or ui.find_child("VentsDebriefBack",true,false)==null or not "\n".join(shown).contains(text.substr(0,40)):
+	if not text.contains("onto the Hollow Plain") or not text.contains("no allowance for the Furnace Vents") or ui.find_child("VentsDebriefBack",true,false)==null or not "\n".join(shown).contains(text.substr(0,40)):
 		push_error("RELEASE_VENTS_DEBRIEF_WIRING_FAIL page")
 		return false
 	(ui.find_child("VentsDebriefBack",true,false) as Button).pressed.emit()
@@ -784,15 +784,19 @@ func _verify_vents_debrief(game: ShelfPrototype) -> bool:
 func _verify_plain(game: ShelfPrototype) -> bool:
 	var journey: ChapterJourney = game.journey
 	var ui: Node = game.revision.ui
+	# Not set here: the descent must be on by default in this exact export (HP-5).
 	game.revision.ui.show_dock()
 	await get_tree().process_frame
-	if journey.plain_entry_available() or ui.find_child("PlainDescent",true,false)!=null:
-		push_error("RELEASE_PLAIN_WIRING_FAIL offered without the foundation flag")
-		return false
-	journey.plain_entry_enabled = true
-	game.revision.ui.show_dock()
-	if not journey.plain_unlocked() or ui.find_child("PlainDescent",true,false)==null:
+	if not journey.plain_entry_available() or not journey.plain_unlocked() or ui.find_child("PlainDescent",true,false)==null:
 		push_error("RELEASE_PLAIN_WIRING_FAIL entry offer unlocked=%s" % journey.plain_unlocked())
+		return false
+	journey.plain_entry_enabled = false
+	game.revision.ui.show_dock()
+	await get_tree().process_frame
+	var hidden: bool = ui.find_child("PlainDescent",true,false)==null
+	journey.plain_entry_enabled = true
+	if not hidden:
+		push_error("RELEASE_PLAIN_WIRING_FAIL the facilitator flag does not hide the descent")
 		return false
 	await journey.descend_plain()
 	if OS.get_cmdline_user_args().has("--break-plain-wiring"): journey.plain_layout.set_enabled(false)
@@ -821,6 +825,8 @@ func _verify_plain(game: ShelfPrototype) -> bool:
 	await journey.return_to_station()
 	if not journey.at_station() or journey.plain() or journey.plain_layout.visible:
 		push_error("RELEASE_PLAIN_WIRING_FAIL anchor return save_status="+game.saves.status)
+		return false
+	if not await _verify_plain_debrief(game):
 		return false
 	print("RELEASE_PLAIN_WIRING_PASS")
 	return true
@@ -891,8 +897,17 @@ func _verify_plain_site(game: ShelfPrototype) -> bool:
 ## the decision. Plain statements only: assert() is stripped from exports.
 func _verify_plain_warden(game: ShelfPrototype) -> bool:
 	var warden: HollowPlainWarden = game.journey.plain_warden
-	if OS.get_cmdline_user_args().has("--break-plain-warden-wiring"): warden.set_enabled(false)
 	var vessel: SubmarineController = game.submarine
+	# A distrusted wait is measured on the sonar clock, which restarts on Continue: the real Continue must clear it.
+	if OS.get_cmdline_user_args().has("--break-plain-warden-wait-wiring"): game.saves.checkpoint_restored.disconnect(warden._clear_session)
+	warden._wait_until = vessel.sonar._time+1000.0
+	var restored: Error = game.saves.continue_expedition()
+	if restored!=OK or warden.waiting():
+		push_error("RELEASE_PLAIN_WARDEN_WAIT_WIRING_FAIL continue=%s waiting=%s" % [error_string(restored),warden.waiting()])
+		return false
+	print("RELEASE_PLAIN_WARDEN_WAIT_WIRING_PASS")
+	# After Continue, which prepares the journey again and would otherwise undo the break.
+	if OS.get_cmdline_user_args().has("--break-plain-warden-wiring"): warden.set_enabled(false)
 	vessel.global_position = HollowPlainWarden.AT+Vector2(-150,-120)
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)
@@ -918,6 +933,35 @@ func _verify_plain_warden(game: ShelfPrototype) -> bool:
 	if done!=null: done.pressed.emit()
 	vessel.set_simulation_enabled(false)
 	print("RELEASE_PLAIN_WARDEN_WIRING_PASS")
+	return true
+
+
+## HP-5 in this exact binary: back at Halcyon after Mara's final log and an answered Warden, the dock offers the
+## plain debrief through its real button, the page shows the derived text with the Zone 6 teaser, the held radio is
+## delivered, and showing it changes no saved file. Plain statements only.
+func _verify_plain_debrief(game: ShelfPrototype) -> bool:
+	if OS.get_cmdline_user_args().has("--break-plain-debrief-wiring"): game.journey.plain_debrief_enabled = false
+	var ui: Node = game.revision.ui
+	var delivered: bool = ui.notifications.texts.has("release-plain-okafor") and not ui.notifications.hold.is_valid()
+	game.revision.ui.show_dock()
+	await get_tree().process_frame
+	var button: Button = ui.find_child("PlainDebrief",true,false) as Button
+	if button==null or not game.journey.plain_debrief_available() or not delivered:
+		push_error("RELEASE_PLAIN_DEBRIEF_WIRING_FAIL dock button delivered=%s" % delivered)
+		return false
+	var before: String = FileAccess.get_file_as_string(game.saves.store.path)
+	button.pressed.emit()
+	var shown: PackedStringArray = []
+	for node: Node in ui.radio_page.find_children("*","Label",true,false): shown.append((node as Label).text)
+	var text: String = game.journey.plain_debrief_text()
+	if not text.contains("The Lumen Gardens are the next investigation") or not text.contains("let us pass") or ui.find_child("PlainDebriefBack",true,false)==null or not "\n".join(shown).contains(text.substr(0,40)):
+		push_error("RELEASE_PLAIN_DEBRIEF_WIRING_FAIL page")
+		return false
+	(ui.find_child("PlainDebriefBack",true,false) as Button).pressed.emit()
+	if FileAccess.get_file_as_string(game.saves.store.path)!=before:
+		push_error("RELEASE_PLAIN_DEBRIEF_WIRING_FAIL wrote a checkpoint")
+		return false
+	print("RELEASE_PLAIN_DEBRIEF_WIRING_PASS")
 	return true
 
 

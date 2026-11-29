@@ -1,8 +1,8 @@
 # The Hollow Plain (Zone 5): chapter brief
 
 **Status: decisions made by Claude on 2026-11-29 under the designer's delegation ("Decide for me and build
-the rest of the game", then "Continue" after Zone 4). The designer can overturn any of them. Nothing is built
-yet.** This goes past the checkpoint the Zone 4 brief recommended (play Zones 3 and 4 before Zone 5) at the
+the rest of the game", then "Continue" after Zone 4). The designer can overturn any of them. HP-1 to HP-5 are built
+(evidence in `docs/testing/hp-1/` to `hp-5/`); no human has played them.** This goes past the checkpoint the Zone 4 brief recommended (play Zones 3 and 4 before Zone 5) at the
 designer's request. Each numbered issue becomes one PR, merged in order. All numbers live in Resources.
 
 ## 1. Canon taken from the Bible (pages 7 and 10)

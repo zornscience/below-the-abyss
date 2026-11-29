@@ -172,6 +172,21 @@ func test_a_distrusted_vessel_gets_no_hint_and_waits_after_a_wrong_answer() -> v
 	assert_false(game.journey.plain_warden.waiting())
 	assert_true(game.journey.plain_warden.interact(),"it can be answered again")
 	assert_eq(game.submarine.hull_system.hull,game.submarine.hull_system.max_hull,"never damage")
+func test_continue_clears_the_wait_with_the_sonar_clock() -> void:
+	await _plain(FurnaceVentsDrill.DEFEND)
+	_at_warden()
+	game.submarine.sonar.advance(500.0)
+	assert_true(game.journey.plain_warden.interact())
+	_press("AnswerWarden")
+	for i: int in range(3): _press("Glyph4")
+	assert_true(game.journey.plain_warden.waiting())
+	_press("WardenWrong")
+	var result: Error = game.saves.continue_expedition()
+	assert_eq(result,OK)
+	assert_lt(game.submarine.sonar._time,HollowPlainWarden.WAIT_SECONDS,"Continue restarted the sonar clock")
+	assert_false(game.journey.plain_warden.waiting(),"a deadline from the old clock does not survive Continue")
+	_at_warden()
+	assert_true(game.journey.plain_warden.interact(),"it can be answered after Continue")
 # ---------------------------------------------------------------- drive off
 func test_driving_it_off_needs_a_confirmation_then_scores_minus_15_and_starts_the_hunt() -> void:
 	await _plain()

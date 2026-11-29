@@ -128,7 +128,8 @@ func test_the_debrief_reports_each_drill_outcome_and_the_zone_five_teaser() -> v
 	_to_dock()
 	var undecided: String = game.journey.vents_debrief_text()
 	assert_string_contains(undecided,"still waiting at the drill head")
-	assert_string_contains(undecided,"The Hollow Plain is the next investigation; that region is not playable in this build.")
+	# Changed on purpose in HP-5: the plain is playable, so the teaser points at the descent.
+	assert_string_contains(undecided,"Mara went further down than Orison, onto the Hollow Plain.")
 	assert_string_contains(undecided,"Archived from the vents: 1 of 5 records.")
 	assert_eq(game.saves.transfer_chapter("vents",true),OK)
 	_at_head()

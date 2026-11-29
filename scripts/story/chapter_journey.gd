@@ -43,8 +43,11 @@ var plain_site: HollowPlainSite
 var plain_warden: HollowPlainWarden
 ## Radio silence in the plain (brief decision C): only these sources speak; the rest are held until the dock.
 const PLAIN_VOICES: Array[String] = ["Wick","Mara"]
-## HP-1 is a foundation build: the plain is hidden unless a facilitator launches with --hollow-plain. HP-5 turns it on.
-var plain_entry_enabled: bool = OS.get_cmdline_user_args().has("--hollow-plain")
+## The plain descent is offered at the dock once the vents data core is recorded and the drill decided (HP-5). A
+## facilitator can launch with --no-hollow-plain to hide it, for a session that should stop at the vents.
+var plain_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-hollow-plain")
+## Smoke-test seam: the release smoke clears this to prove the debrief button is the debrief's only way in.
+var plain_debrief_enabled: bool = true
 ## The vents descent is offered at the Halcyon dock once Mara's required cave log is recorded (FV-6). A facilitator
 ## can launch with --no-furnace-vents to hide it, for a session that should stop at the caves.
 var vents_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-furnace-vents")
@@ -187,13 +190,32 @@ func plain_unlocked() -> bool:
 	return vents_unlocked() and scene.research.is_completed(FurnaceVentsData.REQUIRED) and scene.story.resolved(FurnaceVentsDrill.ENCOUNTER)
 func plain_entry_available() -> bool:
 	return plain_entry_enabled and at_station() and plain_unlocked()
+## The Halcyon debrief for the plain: derived, never saved, offered once Mara's final log is recorded (HP-5).
+func plain_debrief_available() -> bool:
+	return plain_debrief_enabled and at_station() and plain_unlocked() and scene.research.is_completed(HollowPlainData.REQUIRED)
+func plain_debrief_text() -> String:
+	var parts: PackedStringArray = []
+	parts.append("Okafor: Lantern-2, you are back on the radio. We lost you for the whole descent.\n\nWick: Mara's final recorder is archived. Lantern-1 is intact on the plain. She left it on purpose, following something she called a guide.\n\nOkafor: Then she is alive. Or she was, when she wrote it.")
+	if scene.story.has_decision(HollowPlainWarden.ANSWER): parts.append("Wick: The Warden let us pass after we answered it. It followed us at a distance all the way back to the anchor.")
+	elif scene.story.has_decision(HollowPlainWarden.DRIVE_OFF): parts.append("Wick: The Warden we drove off was wounded. I do not think the others will let that go.\n\nOkafor: Write down exactly what happened. All of it.")
+	else: parts.append("Wick: The Warden is still lying across the way deeper. It is waiting for an answer.")
+	var outposts: int = 0
+	for id: StringName in HollowPlainData.outposts():
+		if scene.research.is_completed(id): outposts += 1
+	parts.append("Archived from the plain: %d of 2 outposts." % outposts)
+	parts.append("Okafor: Whatever Mara followed went deeper still. The Lumen Gardens are the next investigation; that region is not playable in this build.")
+	return "\n\n".join(parts)
+func show_plain_debrief() -> void:
+	if not plain_debrief_available(): return
+	scene.revision.ui.dock_page.hide()
+	scene.revision.ui.show_story_page("HALCYON / THE HOLLOW PLAIN",plain_debrief_text(),"Return to operations",_back_to_dock,&"PlainDebriefBack",_back_to_dock)
 func plain_guidance() -> String:
 	if plain_site.is_required_done() and not plain_warden.resolved(): return "✓ Mara's final log recorded · the Warden blocks the way deeper in the east: answer it or drive it off · no radio here"
 	if plain_site.is_required_done(): return "✓ Mara's final log recorded · the Warden is decided · the outposts are optional · return to the anchor when ready"
 	return "◇ Find Lantern-1 on the plain and scan Mara's recorder · ping to see the terrain · no radio contact with Halcyon"
 func offer_plain() -> void:
 	if not plain_entry_available(): return
-	_show("THE HOLLOW PLAIN / DESCENT","Lantern-2 will be serviced and refitted with a 6,000 m pressure baseline, then lowered to the plain anchor at about 4,200 m. This is a foundation build: the plain is open to explore and has no objectives yet. The plain anchor returns you to Halcyon.","Descend",descend_plain,&"BeginPlain")
+	_show("THE HOLLOW PLAIN / DESCENT","Lantern-2 will be serviced and refitted with a 6,000 m pressure baseline, then lowered to the plain anchor at about 4,200 m. The plain is almost completely dark: ping to see the terrain. Radio contact with Halcyon will fail below the anchor. Lantern-1's beacon was last heard to the east. The plain anchor returns you to Halcyon.","Descend",descend_plain,&"BeginPlain")
 	(scene.revision.ui.find_child("StoryBack",true,false) as Button).text = "Stay at Halcyon"
 func descend_plain() -> void:
 	if not plain_entry_available(): return
@@ -218,7 +240,7 @@ func vents_debrief_text() -> String:
 	for id: StringName in FurnaceVentsData.ids():
 		if scene.research.is_completed(id): recorded += 1
 	parts.append("Archived from the vents: %d of %d records." % [recorded,FurnaceVentsData.ids().size()])
-	parts.append("Okafor: Mara went further down than Orison. The Hollow Plain is the next investigation; that region is not playable in this build.")
+	parts.append("Okafor: Mara went further down than Orison, onto the Hollow Plain. Lantern-2 can descend from the dock.")
 	return "\n\n".join(parts)
 func show_vents_debrief() -> void:
 	if not vents_debrief_available(): return

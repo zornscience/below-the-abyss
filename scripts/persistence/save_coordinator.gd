@@ -410,6 +410,13 @@ func commit_story(value: Dictionary, choice_id: StringName) -> Error:
 			if choice_id==FurnaceVentsDrill.DEFEND and "tethys-drill-defence" not in candidate.prototype.campaign.awards:
 				candidate.prototype.campaign.awards.append("tethys-drill-defence")
 			candidate.route = snapshot().route
+		if choice.encounter_id==HollowPlainWarden.ENCOUNTER:
+			# The Warden decision (HP-4): only in the plain, only beside the Warden, only after Mara's final log,
+			# only in clear water with a hull, and never inside a hazard.
+			if _scene.journey==null or not _scene.journey.plain(): return ERR_UNAVAILABLE
+			if not _scene.journey.plain_warden.near() or not _scene.research.is_completed(HollowPlainData.REQUIRED): return ERR_UNAUTHORIZED
+			if not position_clear(_scene.submarine.global_position,_scene.submarine.rotation) or _scene.submarine.hull_system.hull<=0 or _scene.journey.unsafe_at(_scene.submarine.global_position): return ERR_UNAVAILABLE
+			candidate.player = snapshot().player
 		if choice.research_record_id!=&"" and String(choice.research_record_id) not in candidate.progress.research:
 			candidate.progress.research.append(String(choice.research_record_id))
 			candidate.progress.research.sort()

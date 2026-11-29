@@ -399,6 +399,8 @@ func _verify_caves(game: ShelfPrototype) -> bool:
 		return false
 	if not await _verify_vents(game):
 		return false
+	if not await _verify_plain(game):
+		return false
 	# Leave Halcyon exactly as the oxygen check does, so the scene change that follows
 	# does not free a scene with an open dock interaction.
 	game.revision.ui.dock_page.hide()
@@ -773,6 +775,48 @@ func _verify_vents_debrief(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_VENTS_DEBRIEF_WIRING_FAIL wrote a checkpoint")
 		return false
 	print("RELEASE_VENTS_DEBRIEF_WIRING_PASS")
+	return true
+
+
+## HP-1 in this exact binary: with the vents data core and the drill decided, the plain descent is hidden in a
+## normal launch, offered once the foundation flag is set, and the real descent commits a plain checkpoint the
+## schema accepts, with the 6,000 m pressure fit, solid geometry and a working anchor return. Plain statements.
+func _verify_plain(game: ShelfPrototype) -> bool:
+	var journey: ChapterJourney = game.journey
+	var ui: Node = game.revision.ui
+	game.revision.ui.show_dock()
+	await get_tree().process_frame
+	if journey.plain_entry_available() or ui.find_child("PlainDescent",true,false)!=null:
+		push_error("RELEASE_PLAIN_WIRING_FAIL offered without the foundation flag")
+		return false
+	journey.plain_entry_enabled = true
+	game.revision.ui.show_dock()
+	if not journey.plain_unlocked() or ui.find_child("PlainDescent",true,false)==null:
+		push_error("RELEASE_PLAIN_WIRING_FAIL entry offer unlocked=%s" % journey.plain_unlocked())
+		return false
+	await journey.descend_plain()
+	if OS.get_cmdline_user_args().has("--break-plain-wiring"): journey.plain_layout.set_enabled(false)
+	var vessel: SubmarineController = game.submarine
+	var expected_rating: float = game.revision.tree.hull_ratings[int(game.revision.campaign.ranks.hull)]+ChapterJourney.PLAIN_PRESSURE_FIT.baseline_safe_depth_m-game.revision.tree.hull_ratings[0]
+	var solid: bool = journey.plain_layout.visible and not journey.plain_layout.bodies.is_empty()
+	for rock: GrayboxRock in journey.plain_layout.bodies:
+		solid = solid and rock.collision_layer==1
+	var sealed: Vector2 = Vector2(float(HollowPlainLayout.CAMERA.end.x)-50.0,HollowPlainLayout.FAR_END.y)
+	var open: bool = game.saves.position_clear(HollowPlainLayout.SPAWN,0.0) and game.saves.position_clear(HollowPlainLayout.FAR_END,0.0) and not game.saves.position_clear(sealed,0.0)
+	var stored: Variant = JSON.parse_string(FileAccess.get_file_as_string(game.saves.store.path))
+	var decoded: Error = ExpeditionSchema.decode(stored.duplicate(true)).error if stored is Dictionary else ERR_INVALID_DATA
+	var region: bool = stored is Dictionary and stored.get("region_id")==ExpeditionJourneyState.PLAIN
+	if not journey.plain() or vessel.damage_system.get_maximum_depth_m()!=expected_rating or not solid or not open or not region or decoded!=OK:
+		push_error("RELEASE_PLAIN_WIRING_FAIL region plain=%s rating=%s solid=%s open=%s saved=%s decoded=%s" % [journey.plain(),vessel.damage_system.get_maximum_depth_m(),solid,open,region,error_string(decoded)])
+		return false
+	vessel.global_position = HollowPlainLayout.SPAWN
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(false)
+	await journey.return_to_station()
+	if not journey.at_station() or journey.plain() or journey.plain_layout.visible:
+		push_error("RELEASE_PLAIN_WIRING_FAIL anchor return save_status="+game.saves.status)
+		return false
+	print("RELEASE_PLAIN_WIRING_PASS")
 	return true
 
 

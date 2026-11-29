@@ -75,7 +75,7 @@ static func decode(value: Variant) -> Dictionary:
 	if version<9:
 		if data.has("journey"): return {"error":ERR_INVALID_DATA}
 		data.journey = ExpeditionJourneyState.fresh()
-	if data.size() != 12 or not StoryState.valid_snapshot(data.get("story")) or not valid_prototype(data.get("prototype")) or not data.get("legacy_conclusion") is bool or not ExcavationState.valid(data.get("terrain")) or not data.get("format") is String or data.format != "bta-expedition" or not data.get("region_id") is String or data.region_id not in [REGION,ExpeditionJourneyState.TWILIGHT,ExpeditionJourneyState.CAVES,ExpeditionJourneyState.VENTS] \
+	if data.size() != 12 or not StoryState.valid_snapshot(data.get("story")) or not valid_prototype(data.get("prototype")) or not data.get("legacy_conclusion") is bool or not ExcavationState.valid(data.get("terrain")) or not data.get("format") is String or data.format != "bta-expedition" or not data.get("region_id") is String or data.region_id not in [REGION,ExpeditionJourneyState.TWILIGHT,ExpeditionJourneyState.CAVES,ExpeditionJourneyState.VENTS,ExpeditionJourneyState.PLAIN] \
 		or not data.get("legacy_imported") is bool or data.legacy_imported != true or not data.get("player") is Dictionary \
 		or not data.get("route") is Dictionary or not valid_progress(data.get("progress")):
 		return {"error": ERR_INVALID_DATA}
@@ -109,6 +109,8 @@ static func decode(value: Variant) -> Dictionary:
 				if not (String(TwilightShelfData.RELEASE) in data.story.decisions or capture or String(TwilightShelfData.LOST) in data.story.decisions): return {"error":ERR_INVALID_DATA}
 			elif String(objective.target_id) not in data.progress.research: return {"error":ERR_INVALID_DATA}
 	if not ExpeditionJourneyState.valid(data.get("journey"),data.progress) or data.region_id!=ExpeditionJourneyState.region(data.journey): return {"error":ERR_INVALID_DATA}
+	# HP-1: the Hollow Plain opens only after Zone 4's choice (brief decision B).
+	if data.journey.phase=="plain" and String(FurnaceVentsDrill.SABOTAGE) not in data.story.decisions and String(FurnaceVentsDrill.DEFEND) not in data.story.decisions: return {"error":ERR_INVALID_DATA}
 	data.story.resonance = int(data.story.resonance)
 	data.schema_version = VERSION
 	var player: Dictionary = data.player

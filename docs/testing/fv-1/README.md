@@ -1,5 +1,8 @@
 # FV-1: Furnace Vents region foundation, evidence
 
+> FV-2 (`docs/testing/fv-2/README.md`) replaced the three columns with a heat curtain and a cool bypass,
+> and gave the vents their own rates. Read this file for the journey phase, save validation and entry.
+
 Decided by Claude under the designer's delegation on 2026-11-29 (`docs/design/furnace-vents-brief.md`,
 decision A). **No human playtest exists.** This is a foundation: an anchor chamber, an open vent plain with
 three chimney columns, a sealed eastern wall, and the plumbing around it. It is not a chapter. All evidence

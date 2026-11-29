@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ThermalVentProfile" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/hazards/thermal_vent_profile.gd" id="1"]
+[resource]
+script = ExtResource("1")
+quiet_seconds = 8.0
+warning_seconds = 4.0
+erupt_seconds = 4.0
+cooling_seconds = 4.0
+hull_per_second = 10.0
+plume = Rect2(-200, -1000, 400, 740)
+warning_radius = 1300.0

@@ -25,7 +25,7 @@ Everything here is checked against the repo or marked as unverified.
   (Twilight sonar/discovery wiring). `tools/lint_release_safety.py` enforces it.
 - **Debug-only tests prove nothing about release builds.** Every new wiring needs a `ReleaseSmoke` check
   (`scripts/playtesting/release_smoke.gd`, playtest export only) AND a negative `--break-*-wiring`
-  case that must fail. CI runs all of them (27 negatives as of FV-1).
+  case that must fail. CI runs all of them (28 negatives as of FV-2).
 - **Do not weaken assertions or raise timeouts to pass.** If a behaviour changes on purpose, say so in
   the commit (see the radio id test change).
 - **Wait for the PR's own CI to be green before merging.** PR #43 merged 30 s after a failed run.
@@ -112,7 +112,9 @@ but **no human has played it**.
 delegation, 2026-11-29) as FV-1 to FV-6. **FV-1** (region foundation) adds journey phase `vents`, a 4,000 m
 pressure fit, a graybox plain, entry from Halcyon after Mara's required cave log, anchor return and
 recovery. It is **hidden behind `-- --furnace-vents`** and has no objectives. Evidence:
-`docs/testing/fv-1/README.md`.
+`docs/testing/fv-1/README.md`. **FV-2** (heat and navigation) adds a heat curtain of two in-step thermal vents
+under a curtain wall, a longer cool bypass, Orison's drill string as the landmark, and the vents' own
+battery and oxygen rates (`docs/testing/fv-2/README.md`).
 
 **Fixed hazard (2026-11-27, PR #69).** A release export segfaulted when a scene change landed in the same
 frame as deferred UI callbacks (tutorial layout, accessibility reflow, story-read reset, recovery

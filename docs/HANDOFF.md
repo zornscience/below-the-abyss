@@ -25,7 +25,7 @@ Everything here is checked against the repo or marked as unverified.
   (Twilight sonar/discovery wiring). `tools/lint_release_safety.py` enforces it.
 - **Debug-only tests prove nothing about release builds.** Every new wiring needs a `ReleaseSmoke` check
   (`scripts/playtesting/release_smoke.gd`, playtest export only) AND a negative `--break-*-wiring`
-  case that must fail. CI runs all of them (33 negatives as of HP-1).
+  case that must fail. CI runs all of them (34 negatives as of HP-2).
 - **Do not weaken assertions or raise timeouts to pass.** If a behaviour changes on purpose, say so in
   the commit (see the radio id test change).
 - **Wait for the PR's own CI to be green before merging.** PR #43 merged 30 s after a failed run.
@@ -129,7 +129,8 @@ human has played it** (`docs/testing/fv-6/README.md`).
 **Hollow Plain (Zone 5).** Planned in `docs/design/hollow-plain-brief.md` as HP-1 to HP-5 (decisions made by
 Claude under delegation, 2026-11-29). It goes past the Zone 4 checkpoint at the designer's request. **HP-1** (foundation) adds phase `plain`, a
 6,000 m fit, a graybox plain, entry after the vents data core and the drill decision, hidden behind
-`-- --hollow-plain` (`docs/testing/hp-1/README.md`).
+`-- --hollow-plain` (`docs/testing/hp-1/README.md`). **HP-2** extends Twilight's sonar darkness to the plain with a darker
+profile and the plain's own rates (`docs/testing/hp-2/README.md`).
 
 **Fixed hazard (2026-11-27, PR #69).** A release export segfaulted when a scene change landed in the same
 frame as deferred UI callbacks (tutorial layout, accessibility reflow, story-read reset, recovery

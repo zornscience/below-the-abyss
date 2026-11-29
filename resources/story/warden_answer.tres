@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ChoiceData" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/story/choice_data.gd" id="1"]
+[resource]
+script = ExtResource("1")
+stable_id = &"zone5-warden-answer"
+encounter_id = &"zone5-warden-challenge"
+resonance_delta = 15
+flags = Array[StringName]([&"zone5-warden-answered", &"zone5-warden-curious"])
+action_text = "Answer with light"
+response_text = "Lantern-2's lamp repeats the three marks: silence, deep water, withdrawal. The Warden holds still for a long time. Then its light changes, slowly, into something you have not seen before, and it moves aside.\n\nWick: It did not let us pass because we were right. I think it let us pass because we tried.\n\nWick: It is following us. At a distance."

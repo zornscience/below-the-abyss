@@ -37,6 +37,8 @@ func _process(_delta: float) -> void:
 		text = _scene.journey.caves_shrine.prompt()
 	elif _scene.journey!=null and not _scene.journey.vents_drill.prompt().is_empty():
 		text = _scene.journey.vents_drill.prompt()
+	elif _scene.journey!=null and not _scene.journey.plain_warden.prompt().is_empty():
+		text = _scene.journey.plain_warden.prompt()
 	elif _scene.journey!=null and _scene.journey.near_tether():
 		text = binding+" · Return to Halcyon / refit"
 	elif _scene.station.is_in_range(_scene.submarine.global_position):

@@ -813,6 +813,8 @@ func _verify_plain(game: ShelfPrototype) -> bool:
 		return false
 	if not await _verify_plain_site(game):
 		return false
+	if not _verify_plain_warden(game):
+		return false
 	vessel.global_position = HollowPlainLayout.SPAWN
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)
@@ -881,6 +883,41 @@ func _verify_plain_site(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_PLAIN_SITE_WIRING_FAIL scan requested=%s saved=%s decoded=%s" % [error_string(requested),saved,error_string(decoded)])
 		return false
 	print("RELEASE_PLAIN_SITE_WIRING_PASS")
+	return true
+
+
+## HP-4 in this exact binary: after Mara's final log, the Warden's challenge is offered through its real page, the
+## three marks picked on the glyph page answer it (+15 with its flags), and the checkpoint the schema accepts holds
+## the decision. Plain statements only: assert() is stripped from exports.
+func _verify_plain_warden(game: ShelfPrototype) -> bool:
+	var warden: HollowPlainWarden = game.journey.plain_warden
+	if OS.get_cmdline_user_args().has("--break-plain-warden-wiring"): warden.set_enabled(false)
+	var vessel: SubmarineController = game.submarine
+	vessel.global_position = HollowPlainWarden.AT+Vector2(-150,-120)
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(false)
+	var ui: Node = game.revision.ui
+	if game.story.definition(HollowPlainWarden.ANSWER)==null or not warden.interact() or ui.find_child("AnswerWarden",true,false)==null or ui.find_child("DriveOffWarden",true,false)==null:
+		push_error("RELEASE_PLAIN_WARDEN_WIRING_FAIL page enabled=%s near=%s" % [warden.enabled,warden.near()])
+		return false
+	var before: int = game.story.resonance()
+	(ui.find_child("AnswerWarden",true,false) as Button).pressed.emit()
+	for index: int in range(3):
+		var mark: Button = ui.find_child("Glyph%d" % index,true,false) as Button
+		if mark==null:
+			push_error("RELEASE_PLAIN_WARDEN_WIRING_FAIL glyph page")
+			return false
+		mark.pressed.emit()
+	var stored: Variant = JSON.parse_string(FileAccess.get_file_as_string(game.saves.store.path))
+	var decoded: Error = ExpeditionSchema.decode(stored.duplicate(true)).error if stored is Dictionary else ERR_INVALID_DATA
+	var saved: bool = stored is Dictionary and String(HollowPlainWarden.ANSWER) in stored.story.decisions
+	if not warden.answered() or game.story.resonance()!=before+15 or not game.story.has_flag(&"zone5-warden-curious") or not saved or decoded!=OK:
+		push_error("RELEASE_PLAIN_WARDEN_WIRING_FAIL answer decided=%s resonance=%d saved=%s decoded=%s" % [warden.answered(),game.story.resonance(),saved,error_string(decoded)])
+		return false
+	var done: Button = ui.find_child("ReturnFromWarden",true,false) as Button
+	if done!=null: done.pressed.emit()
+	vessel.set_simulation_enabled(false)
+	print("RELEASE_PLAIN_WARDEN_WIRING_PASS")
 	return true
 
 

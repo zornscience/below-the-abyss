@@ -40,6 +40,7 @@ var vents_guide: FurnaceVentsGuide
 var vents_drill: FurnaceVentsDrill
 var plain_layout: HollowPlainLayout
 var plain_site: HollowPlainSite
+var plain_warden: HollowPlainWarden
 ## Radio silence in the plain (brief decision C): only these sources speak; the rest are held until the dock.
 const PLAIN_VOICES: Array[String] = ["Wick","Mara"]
 ## HP-1 is a foundation build: the plain is hidden unless a facilitator launches with --hollow-plain. HP-5 turns it on.
@@ -141,6 +142,9 @@ func setup(game: ShelfPrototype) -> void:
 	plain_site = HollowPlainSite.new()
 	plain_layout.add_child(plain_site)
 	plain_site.setup(scene,self)
+	plain_warden = HollowPlainWarden.new()
+	plain_layout.add_child(plain_warden)
+	plain_warden.setup(scene,self)
 	state = scene.saves._state.journey.duplicate(true)
 	scene.expedition_log.finish_available = can_finish
 	scene.expedition_log.finish_requested.connect(offer_finish)
@@ -184,7 +188,8 @@ func plain_unlocked() -> bool:
 func plain_entry_available() -> bool:
 	return plain_entry_enabled and at_station() and plain_unlocked()
 func plain_guidance() -> String:
-	if plain_site.is_required_done(): return "✓ Mara's final log recorded · the outposts are optional · no radio here · return to the anchor when ready"
+	if plain_site.is_required_done() and not plain_warden.resolved(): return "✓ Mara's final log recorded · the Warden blocks the way deeper in the east: answer it or drive it off · no radio here"
+	if plain_site.is_required_done(): return "✓ Mara's final log recorded · the Warden is decided · the outposts are optional · return to the anchor when ready"
 	return "◇ Find Lantern-1 on the plain and scan Mara's recorder · ping to see the terrain · no radio contact with Halcyon"
 func offer_plain() -> void:
 	if not plain_entry_available(): return
@@ -373,6 +378,7 @@ func prepare(value: Dictionary) -> void:
 	vents_layout.set_enabled(vents())
 	plain_layout.set_enabled(plain())
 	plain_site.set_enabled(plain())
+	plain_warden.set_enabled(plain())
 	# Radio silence: hold Halcyon voices in the plain; deliver what was held as soon as the vessel leaves it.
 	if plain(): scene.revision.ui.notifications.hold = func(source: String) -> bool: return source not in PLAIN_VOICES
 	elif scene.revision.ui.notifications.hold.is_valid(): scene.revision.ui.notifications.release_held()

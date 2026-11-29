@@ -12,6 +12,15 @@ exists. All debrief text is AI-drafted and awaits the designer's edit.**
 | Descent on by default | `ChapterJourney.plain_entry_enabled` is on; `-- --no-hollow-plain` hides it (`docs/playtesting/facilitator_guide.md`). The dock button no longer says "foundation build". |
 | Vents debrief | Its last line now points at the plain instead of calling it not playable. |
 
+## HP-4 review fix carried here
+
+Codex on #83 (P2): a distrusted wrong answer sets a deadline on the sonar clock, and Continue restarts that clock
+at zero, so after Continue the Warden could refuse to be answered for minutes. The Warden now clears its wait and
+picked marks on `checkpoint_restored`, as `HollowPlainSite` already does for its reveals. New test
+`test_continue_clears_the_wait_with_the_sonar_clock`; `ReleaseSmoke._verify_plain_warden` sets a wait and runs the
+real Continue in the export (`RELEASE_PLAIN_WARDEN_WAIT_WIRING_PASS`); `--break-plain-warden-wait-wiring`
+disconnects the handler and must fail.
+
 ## Tests rewritten on purpose
 
 | Test | Was | Now |

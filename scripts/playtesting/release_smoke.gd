@@ -899,6 +899,14 @@ func _verify_plain_warden(game: ShelfPrototype) -> bool:
 	var warden: HollowPlainWarden = game.journey.plain_warden
 	if OS.get_cmdline_user_args().has("--break-plain-warden-wiring"): warden.set_enabled(false)
 	var vessel: SubmarineController = game.submarine
+	# A distrusted wait is measured on the sonar clock, which restarts on Continue: the real Continue must clear it.
+	if OS.get_cmdline_user_args().has("--break-plain-warden-wait-wiring"): game.saves.checkpoint_restored.disconnect(warden._clear_session)
+	warden._wait_until = vessel.sonar._time+1000.0
+	var restored: Error = game.saves.continue_expedition()
+	if restored!=OK or warden.waiting():
+		push_error("RELEASE_PLAIN_WARDEN_WAIT_WIRING_FAIL continue=%s waiting=%s" % [error_string(restored),warden.waiting()])
+		return false
+	print("RELEASE_PLAIN_WARDEN_WAIT_WIRING_PASS")
 	vessel.global_position = HollowPlainWarden.AT+Vector2(-150,-120)
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)

@@ -35,6 +35,8 @@ func setup(game: ShelfPrototype,owner_journey: ChapterJourney) -> void:
 	z_index = 1
 	scene.story.choice_applied.connect(_decided)
 	scene.settings.settings_changed.connect(_preferences)
+	# The wait is measured on the sonar clock, which restarts at zero on Continue: clear it with the clock.
+	scene.saves.checkpoint_restored.connect(_clear_session)
 	_preferences()
 	set_enabled(false)
 func set_enabled(value: bool) -> void:
@@ -43,6 +45,9 @@ func set_enabled(value: bool) -> void:
 	set_process(value)
 	picked.clear()
 	queue_redraw()
+func _clear_session() -> void:
+	_wait_until = -1.0
+	picked.clear()
 func resolved() -> bool:
 	return scene.story.resolved(ENCOUNTER)
 func answered() -> bool:

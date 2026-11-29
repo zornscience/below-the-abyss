@@ -897,7 +897,6 @@ func _verify_plain_site(game: ShelfPrototype) -> bool:
 ## the decision. Plain statements only: assert() is stripped from exports.
 func _verify_plain_warden(game: ShelfPrototype) -> bool:
 	var warden: HollowPlainWarden = game.journey.plain_warden
-	if OS.get_cmdline_user_args().has("--break-plain-warden-wiring"): warden.set_enabled(false)
 	var vessel: SubmarineController = game.submarine
 	# A distrusted wait is measured on the sonar clock, which restarts on Continue: the real Continue must clear it.
 	if OS.get_cmdline_user_args().has("--break-plain-warden-wait-wiring"): game.saves.checkpoint_restored.disconnect(warden._clear_session)
@@ -907,6 +906,8 @@ func _verify_plain_warden(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_PLAIN_WARDEN_WAIT_WIRING_FAIL continue=%s waiting=%s" % [error_string(restored),warden.waiting()])
 		return false
 	print("RELEASE_PLAIN_WARDEN_WAIT_WIRING_PASS")
+	# After Continue, which prepares the journey again and would otherwise undo the break.
+	if OS.get_cmdline_user_args().has("--break-plain-warden-wiring"): warden.set_enabled(false)
 	vessel.global_position = HollowPlainWarden.AT+Vector2(-150,-120)
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)

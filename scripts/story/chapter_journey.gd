@@ -39,6 +39,9 @@ var vents_site: FurnaceVentsSite
 var vents_guide: FurnaceVentsGuide
 var vents_drill: FurnaceVentsDrill
 var plain_layout: HollowPlainLayout
+var plain_site: HollowPlainSite
+## Radio silence in the plain (brief decision C): only these sources speak; the rest are held until the dock.
+const PLAIN_VOICES: Array[String] = ["Wick","Mara"]
 ## HP-1 is a foundation build: the plain is hidden unless a facilitator launches with --hollow-plain. HP-5 turns it on.
 var plain_entry_enabled: bool = OS.get_cmdline_user_args().has("--hollow-plain")
 ## The vents descent is offered at the Halcyon dock once Mara's required cave log is recorded (FV-6). A facilitator
@@ -135,6 +138,9 @@ func setup(game: ShelfPrototype) -> void:
 	vents_drill = FurnaceVentsDrill.new()
 	vents_layout.add_child(vents_drill)
 	vents_drill.setup(scene,self)
+	plain_site = HollowPlainSite.new()
+	plain_layout.add_child(plain_site)
+	plain_site.setup(scene,self)
 	state = scene.saves._state.journey.duplicate(true)
 	scene.expedition_log.finish_available = can_finish
 	scene.expedition_log.finish_requested.connect(offer_finish)
@@ -178,7 +184,8 @@ func plain_unlocked() -> bool:
 func plain_entry_available() -> bool:
 	return plain_entry_enabled and at_station() and plain_unlocked()
 func plain_guidance() -> String:
-	return "◇ Near-total darkness · ping to see the terrain · the plain runs east from the anchor · no objectives yet"
+	if plain_site.is_required_done(): return "✓ Mara's final log recorded · the outposts are optional · no radio here · return to the anchor when ready"
+	return "◇ Find Lantern-1 on the plain and scan Mara's recorder · ping to see the terrain · no radio contact with Halcyon"
 func offer_plain() -> void:
 	if not plain_entry_available(): return
 	_show("THE HOLLOW PLAIN / DESCENT","Lantern-2 will be serviced and refitted with a 6,000 m pressure baseline, then lowered to the plain anchor at about 4,200 m. This is a foundation build: the plain is open to explore and has no objectives yet. The plain anchor returns you to Halcyon.","Descend",descend_plain,&"BeginPlain")
@@ -250,6 +257,7 @@ func log_text() -> String:
 	var parts: PackedStringArray = [expedition.log_text()]
 	for entry: NarrativeEntry in caves_site.entries(): parts.append(entry.title+"\n"+entry.text)
 	for entry: NarrativeEntry in vents_site.entries(): parts.append(entry.title+"\n"+entry.text)
+	for entry: NarrativeEntry in plain_site.entries(): parts.append(entry.title+"\n"+entry.text)
 	return "\n\n".join(parts)
 func refresh_caves_guide() -> void:
 	caves_guide.set_enabled(caves() and DrownedCavesGuide.available(scene.story))
@@ -322,7 +330,8 @@ func resume_expedition() -> void:
 	await _transfer("twilight",false)
 func _arrival_notice(phase: String) -> void:
 	if phase=="plain":
-		scene.revision.ui.notifications.enqueue("plain-arrival","Lantern-2 is at the plain anchor. Flat sediment in every direction, and almost no light. The headlight reaches a few metres; a sonar ping shows the terrain for a few seconds. This build has no objectives here yet. The anchor returns to Halcyon.","Wick")
+		scene.revision.ui.notifications.enqueue("plain-radio-lost","Wick: Okafor's last transmission broke up at the anchor: \"...hear you, Lantern-2, we're losing the...\" Nothing since. From here it is just us.","Wick")
+		scene.revision.ui.notifications.enqueue("plain-arrival","Lantern-2 is at the plain anchor. Flat sediment in every direction, and almost no light. The headlight reaches a few metres; a sonar ping shows the terrain for a few seconds. Lantern-1's beacon should be somewhere east. The anchor returns to Halcyon.","Wick")
 		return
 	if phase=="vents":
 		var reaction: String = FurnaceVentsGuide.reaction(scene.story)
@@ -363,6 +372,10 @@ func prepare(value: Dictionary) -> void:
 	caves_layout.set_enabled(caves())
 	vents_layout.set_enabled(vents())
 	plain_layout.set_enabled(plain())
+	plain_site.set_enabled(plain())
+	# Radio silence: hold Halcyon voices in the plain; deliver what was held as soon as the vessel leaves it.
+	if plain(): scene.revision.ui.notifications.hold = func(source: String) -> bool: return source not in PLAIN_VOICES
+	elif scene.revision.ui.notifications.hold.is_valid(): scene.revision.ui.notifications.release_held()
 	vents_field.set_enabled(vents())
 	vents_drones.set_enabled(vents())
 	vents_site.set_enabled(vents())
@@ -418,7 +431,7 @@ func prepare(value: Dictionary) -> void:
 		scene.narrative.debrief_ready_provider = func() -> bool: return false
 		scene.narrative.guidance_provider = vents_guidance
 	elif plain():
-		(scene.route_menu.get_node("%Brief") as Label).text = "The Hollow Plain (foundation build): the plain is open to explore and has no objectives yet. Return through the plain anchor for Halcyon."
+		(scene.route_menu.get_node("%Brief") as Label).text = "The Hollow Plain: find Lantern-1 and scan Mara's recorder. There is no radio contact with Halcyon here. Ping to see the terrain. Return through the plain anchor for Halcyon."
 		(scene.hud.identity_container().get_node("Vessel") as Label).text = "LANTERN-2"
 		scene.region.spawn.position = HollowPlainLayout.SPAWN
 		scene.region.camera_bounds = HollowPlainLayout.CAMERA
@@ -489,6 +502,7 @@ func entries() -> Array[NarrativeEntry]:
 	result.append_array(expedition.entries())
 	result.append_array(caves_site.entries())
 	result.append_array(vents_site.entries())
+	result.append_array(plain_site.entries())
 	return result
 
 func settle_camera() -> void:

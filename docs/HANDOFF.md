@@ -59,7 +59,7 @@ python3 tools/smoke_playtest.py <zip> --log /tmp/x.log --break-<name>-wiring   #
 
 ## 4. State of the code (verify before relying)
 
-`main` is at the merge of **PR #69** (`7ba6d5c`). Merged before PR #50: BTA-057 sonar-driven Twilight
+`main` is at the merge of **PR #71** (`3fe542d`). Merged before PR #50: BTA-057 sonar-driven Twilight
 visibility, 058 resource tension, 059 depth gate + respawn flow + research economy, 060 Rift Stalker, 061
 tunnels and excavation gates, step-1 UX (quiet HUD, radio dismiss and hints, guidance cards), radio id-shape
 fix, audio audit, combat-direction drafts, **PR #48 combat test box**, and **PR #49** (the documentation
@@ -83,6 +83,9 @@ Merged since:
   a flaky failure where summed process deltas led the wall clock on CI.
 - **#69** Fix a release segfault when a scene change lands in the same frame as deferred UI callbacks
   (details below).
+- **#70** Docs: this section refreshed to PR #69.
+- **#71** `tools/build_playtest_profile.py`: builds a caves-ready template profile in about 2 minutes
+  (scripted controller input, checked by a separate Continue). CI builds one combination on every run.
 
 **Drowned Caves (Zone 3).** The brief (decisions A to D approved 2026-11-21) splits the chapter into six
 PRs, all merged:
@@ -143,6 +146,10 @@ NOT yet updated), `twilight-redesign-brief.md` (executed through BTA-061), `comb
   `expedition_schema.gd`). Evidence and limits: `docs/testing/oxygen-recovery/README.md`.
   Restock cost (decided 2026-11-24): recovery stays a free full restock with no cost for now. The designer
   accepts that running out of oxygen works as a free refuel. Revisit only after a playtest shows it matters.
+- Delegated decisions (2026-11-29). The designer said "Decide for me and build the rest of the game".
+  Claude's decisions are in `docs/design/furnace-vents-brief.md` §4: the DC-4 text, the DC-5 reward and the
+  hull-failure card are kept as written, the caves playtest comes before the combat test box, and Zone 4
+  is planned as FV-1 to FV-6 with avoid-only drones. The designer can overturn any of them.
 - Decisions the designer owns and has NOT made: boss concept for the slice; what the darker ending costs;
   Story Bible canon for alien technology; whether the combat direction survives the playtest.
 

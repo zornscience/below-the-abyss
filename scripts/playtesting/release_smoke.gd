@@ -397,6 +397,8 @@ func _verify_caves(game: ShelfPrototype) -> bool:
 		return false
 	if not _verify_caves_debrief(game):
 		return false
+	if not await _verify_vents(game):
+		return false
 	# Leave Halcyon exactly as the oxygen check does, so the scene change that follows
 	# does not free a scene with an open dock interaction.
 	game.revision.ui.dock_page.hide()
@@ -547,6 +549,48 @@ func _verify_caves_debrief(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_CAVES_DEBRIEF_WIRING_FAIL wrote a checkpoint")
 		return false
 	print("RELEASE_CAVES_DEBRIEF_WIRING_PASS")
+	return true
+
+
+## FV-1 in this exact binary: with Mara's required cave log recorded, the vents descent is hidden in a
+## normal launch, offered once the foundation flag is set, and the real descent commits a vents checkpoint
+## the schema accepts, with the 4,000 m pressure fit, solid geometry and a working anchor return.
+## Plain statements only: assert() is stripped from exports.
+func _verify_vents(game: ShelfPrototype) -> bool:
+	var journey: ChapterJourney = game.journey
+	var ui: Node = game.revision.ui
+	game.revision.ui.show_dock()
+	if journey.vents_entry_available() or ui.find_child("VentsDescent",true,false)!=null:
+		push_error("RELEASE_VENTS_WIRING_FAIL offered without the foundation flag")
+		return false
+	journey.vents_entry_enabled = true
+	game.revision.ui.show_dock()
+	if not journey.vents_unlocked() or ui.find_child("VentsDescent",true,false)==null:
+		push_error("RELEASE_VENTS_WIRING_FAIL entry offer")
+		return false
+	await journey.descend_vents()
+	if OS.get_cmdline_user_args().has("--break-vents-wiring"): journey.vents_layout.set_enabled(false)
+	var vessel: SubmarineController = game.submarine
+	var expected_rating: float = game.revision.tree.hull_ratings[int(game.revision.campaign.ranks.hull)]+ChapterJourney.VENTS_PRESSURE_FIT.baseline_safe_depth_m-game.revision.tree.hull_ratings[0]
+	var solid: bool = journey.vents_layout.visible and not journey.vents_layout.bodies.is_empty()
+	for rock: GrayboxRock in journey.vents_layout.bodies:
+		solid = solid and rock.collision_layer==1
+	var sealed: Vector2 = Vector2(float(FurnaceVentsLayout.CAMERA.end.x)-50.0,FurnaceVentsLayout.FAR_PLAIN.y)
+	var open: bool = game.saves.position_clear(FurnaceVentsLayout.SPAWN,0.0) and game.saves.position_clear(FurnaceVentsLayout.FAR_PLAIN,0.0) and not game.saves.position_clear(sealed,0.0)
+	var stored: Variant = JSON.parse_string(FileAccess.get_file_as_string(game.saves.store.path))
+	var decoded: Error = ExpeditionSchema.decode(stored.duplicate(true)).error if stored is Dictionary else ERR_INVALID_DATA
+	var region: bool = stored is Dictionary and stored.get("region_id")==ExpeditionJourneyState.VENTS
+	if not journey.vents() or journey.caves() or vessel.damage_system.get_maximum_depth_m()!=expected_rating or not solid or not open or not region or decoded!=OK:
+		push_error("RELEASE_VENTS_WIRING_FAIL region vents=%s rating=%s solid=%s open=%s saved=%s decoded=%s" % [journey.vents(),vessel.damage_system.get_maximum_depth_m(),solid,open,region,error_string(decoded)])
+		return false
+	vessel.global_position = FurnaceVentsLayout.SPAWN
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(false)
+	await journey.return_to_station()
+	if not journey.at_station() or journey.vents() or journey.vents_layout.visible:
+		push_error("RELEASE_VENTS_WIRING_FAIL anchor return save_status="+game.saves.status)
+		return false
+	print("RELEASE_VENTS_WIRING_PASS")
 	return true
 
 

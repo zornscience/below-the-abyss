@@ -3,6 +3,8 @@ extends Node
 ## Scene-owned explicit transfers; existing mission/checkpoint/resource APIs own state.
 const PRESSURE_FIT: ExpeditionPressureFit = preload("res://resources/story/twilight_pressure_fit.tres")
 const CAVES_PRESSURE_FIT: ExpeditionPressureFit = preload("res://resources/story/drowned_caves_pressure_fit.tres")
+## Zone 4 (FV-1): its own baseline, so every hull rank rates the 2,000 to 4,000 m vents (brief decision A).
+const VENTS_PRESSURE_FIT: ExpeditionPressureFit = preload("res://resources/story/furnace_vents_pressure_fit.tres")
 ## Oxygen is the main pressure in the caves (brief §2, DC-2): their own rate, authored in a Resource.
 const CAVES_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/drowned_caves_resources.tres")
 var scene: ShelfPrototype
@@ -24,6 +26,10 @@ var caves_tunnels: TwilightTunnels
 var caves_guide: DrownedCavesGuide
 var caves_site: DrownedCavesSite
 var caves_shrine: DrownedCavesShrine
+var vents_layout: FurnaceVentsLayout
+## FV-1 is a foundation build: the vents descent is hidden unless a facilitator launches with --furnace-vents.
+## FV-6 turns it on by default, as DC-6 did for the caves.
+var vents_entry_enabled: bool = OS.get_cmdline_user_args().has("--furnace-vents")
 ## The descent is offered at the Halcyon dock once the Twilight debrief is claimed (DC-6). A facilitator can
 ## launch with --no-drowned-caves to hide it, for a session that should stop at Twilight.
 var caves_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-drowned-caves")
@@ -44,13 +50,16 @@ func setup(game: ShelfPrototype) -> void:
 	set_physics_process(false)
 	var title: Label = scene.route_menu.find_child("Title",true,false) as Label
 	_pause_title = title.text if title!=null else "EXPEDITION / PAUSED"
-	assert(PRESSURE_FIT.is_valid() and CAVES_PRESSURE_FIT.is_valid() and CAVES_RESOURCES.is_valid())
+	assert(PRESSURE_FIT.is_valid() and CAVES_PRESSURE_FIT.is_valid() and VENTS_PRESSURE_FIT.is_valid() and CAVES_RESOURCES.is_valid())
 	layout = TwilightShelfLayout.new()
 	scene.region.add_child(layout)
 	layout.configure(scene.chapter.dressing.rocks._paint)
 	caves_layout = DrownedCavesLayout.new()
 	scene.region.add_child(caves_layout)
 	caves_layout.configure(scene.chapter.dressing.rocks._paint)
+	vents_layout = FurnaceVentsLayout.new()
+	scene.region.add_child(vents_layout)
+	vents_layout.configure(scene.chapter.dressing.rocks._paint)
 	caves_tunnels = TwilightTunnels.new()
 	caves_tunnels.systems = DrownedCavesLayout.TUNNELS
 	caves_layout.add_child(caves_tunnels)
@@ -102,18 +111,29 @@ func at_station() -> bool:
 	return state.phase=="refit"
 func caves() -> bool:
 	return state.phase=="caves"
-## A deep chapter is being flown: the Twilight Shelf or the Drowned Caves.
+func vents() -> bool:
+	return state.phase=="vents"
+## A deep chapter is being flown: the Twilight Shelf, the Drowned Caves or the Furnace Vents.
 func in_field() -> bool:
-	return active() or caves()
+	return active() or caves() or vents()
 func pressure_fit() -> ExpeditionPressureFit:
+	if vents(): return VENTS_PRESSURE_FIT
 	return CAVES_PRESSURE_FIT if caves() else PRESSURE_FIT
 func near_tether() -> bool:
 	if caves(): return scene.submarine.global_position.distance_to(DrownedCavesLayout.SPAWN)<=180
+	if vents(): return scene.submarine.global_position.distance_to(FurnaceVentsLayout.SPAWN)<=180
 	return active() and scene.submarine.global_position.distance_to(TwilightShelfLayout.SPAWN)<=180
 func caves_unlocked() -> bool:
 	return scene.missions.snapshot().get(String(TwilightShelfData.MISSION),{}).get("state")=="claimed"
 func caves_entry_available() -> bool:
 	return caves_entry_enabled and at_station() and caves_unlocked()
+## The Furnace Vents open once Mara's required cave log is recorded, the same record the caves debrief needs.
+func vents_unlocked() -> bool:
+	return caves_unlocked() and scene.research.is_completed(DrownedCavesData.REQUIRED)
+func vents_entry_available() -> bool:
+	return vents_entry_enabled and at_station() and vents_unlocked()
+func vents_guidance() -> String:
+	return "◇ Foundation build · the vent plain runs east from the anchor · no objectives yet · return to the anchor for Halcyon"
 ## The Halcyon debrief for the caves: derived, never saved, offered once Mara's required log is recorded.
 func caves_debrief_available() -> bool:
 	return caves_debrief_enabled and at_station() and caves_unlocked() and scene.research.is_completed(DrownedCavesData.REQUIRED)
@@ -197,9 +217,16 @@ func offer_caves() -> void:
 func descend_caves() -> void:
 	if not caves_entry_available(): return
 	await _transfer("caves",true)
+func offer_vents() -> void:
+	if not vents_entry_available(): return
+	_show("THE FURNACE VENTS / DESCENT","Lantern-2 will be serviced and refitted with a 4,000 m pressure baseline, then lowered to the vent anchor at about 2,200 m. This is a foundation build: the vent plain is open to explore and has no objectives yet. The vent anchor returns you to Halcyon.","Descend",descend_vents,&"BeginVents")
+	(scene.revision.ui.find_child("StoryBack",true,false) as Button).text = "Stay at Halcyon"
+func descend_vents() -> void:
+	if not vents_entry_available(): return
+	await _transfer("vents",true)
 func offer_return() -> void:
 	if not near_tether(): return
-	var title: String = "CAVE ANCHOR / HALCYON TRANSFER" if caves() else "ASCENT TETHER / HALCYON TRANSFER"
+	var title: String = "CAVE ANCHOR / HALCYON TRANSFER" if caves() else ("VENT ANCHOR / HALCYON TRANSFER" if vents() else "ASCENT TETHER / HALCYON TRANSFER")
 	_show(title,"Return to Halcyon for repair, supplies and research refitting. Resume from this deployment pocket afterward; expedition records remain intact.","Return to Halcyon",return_to_station,&"ReturnHalcyon")
 	(scene.revision.ui.find_child("StoryBack",true,false) as Button).text = "Stay here"
 func return_to_station() -> void:
@@ -209,6 +236,9 @@ func resume_expedition() -> void:
 	if not at_station(): return
 	await _transfer("twilight",false)
 func _arrival_notice(phase: String) -> void:
+	if phase=="vents":
+		scene.revision.ui.notifications.enqueue("vents-arrival","Lantern-2 is at the vent anchor. The water is warm and the plain runs east. This build has no objectives here yet. The anchor returns to Halcyon.","Wick")
+		return
 	if phase!="caves": return
 	scene.revision.ui.notifications.enqueue("caves-arrival","Lantern-2 is at the cave anchor. A flooded passage leads east to the far chamber where Mara's trail ends. Oxygen is the clock here; the anchor returns to Halcyon.","Wick")
 	# One text-only line for how the Twilight sentinel choice reads here (DC-3). No variant is hostile.
@@ -237,10 +267,11 @@ func show_station() -> void:
 	scene.revision.ui.show_dock()
 func prepare(value: Dictionary) -> void:
 	state = value.duplicate(true)
-	scene.exploration_map.presentation_name = "TWILIGHT SHELF" if active() else ("DROWNED CAVES" if caves() else "CONTINENTAL SHELF")
+	scene.exploration_map.presentation_name = "TWILIGHT SHELF" if active() else ("DROWNED CAVES" if caves() else ("FURNACE VENTS" if vents() else "CONTINENTAL SHELF"))
 	scene.chapter._activate(not in_field() and state.phase!="prototype")
 	layout.set_enabled(active())
 	caves_layout.set_enabled(caves())
+	vents_layout.set_enabled(vents())
 	caves_tunnels.set_enabled(caves())
 	caves_site.set_enabled(caves())
 	caves_shrine.set_enabled(caves())
@@ -267,7 +298,7 @@ func prepare(value: Dictionary) -> void:
 		scene.exploration_map.canvas.chart_caption = ""
 		scene.exploration_map.canvas.public_anchor = Vector2.INF
 	var title: Label = scene.route_menu.find_child("Title",true,false) as Label
-	if title!=null: title.text = "TWILIGHT SHELF / PAUSED" if active() else ("DROWNED CAVES / PAUSED" if caves() else _pause_title)
+	if title!=null: title.text = "TWILIGHT SHELF / PAUSED" if active() else ("DROWNED CAVES / PAUSED" if caves() else ("FURNACE VENTS / PAUSED" if vents() else _pause_title))
 	if caves():
 		(scene.route_menu.get_node("%Brief") as Label).text = "The Drowned Caves: follow the flooded passage east to the far chamber and scan Mara's recorder; the rest is optional. Oxygen drains much faster here. Return through the cave anchor for Halcyon."
 		(scene.hud.identity_container().get_node("Vessel") as Label).text = "LANTERN-2"
@@ -279,7 +310,18 @@ func prepare(value: Dictionary) -> void:
 		scene.narrative.conclusion_provider = func() -> bool: return false
 		scene.narrative.debrief_ready_provider = func() -> bool: return false
 		scene.narrative.guidance_provider = caves_guidance
-	elif scene.narrative.guidance_provider==caves_guidance:
+	elif vents():
+		(scene.route_menu.get_node("%Brief") as Label).text = "The Furnace Vents (foundation build): the vent plain is open to explore and has no objectives yet. Return through the vent anchor for Halcyon."
+		(scene.hud.identity_container().get_node("Vessel") as Label).text = "LANTERN-2"
+		scene.region.spawn.position = FurnaceVentsLayout.SPAWN
+		scene.region.camera_bounds = FurnaceVentsLayout.CAMERA
+		scene.region.configure_camera(scene.submarine.get_node("Camera2D") as Camera2D)
+		scene.missions.progress_filter = func(id: StringName) -> bool: return id==TwilightShelfData.MISSION
+		scene.narrative.entries_provider = entries
+		scene.narrative.conclusion_provider = func() -> bool: return false
+		scene.narrative.debrief_ready_provider = func() -> bool: return false
+		scene.narrative.guidance_provider = vents_guidance
+	elif scene.narrative.guidance_provider==caves_guidance or scene.narrative.guidance_provider==vents_guidance:
 		scene.narrative.guidance_provider = expedition.guidance
 	if active():
 		(scene.route_menu.get_node("%Brief") as Label).text = "Trace the severed line, recover Mara's field log, inspect the western whaler and resolve the trapped contact in either order. Optional loggers are not required. Return through the ascent tether for Halcyon refit and debrief."
@@ -294,7 +336,15 @@ func prepare(value: Dictionary) -> void:
 		scene.narrative.guidance_provider = expedition.guidance
 	refresh()
 func refresh() -> void:
-	if caves():
+	if vents():
+		scene.exploration_map.presentation_bounds = Rect2(FurnaceVentsLayout.CAMERA)
+		scene.exploration_map.canvas.has_report = false
+		scene.exploration_map.canvas.survey_enabled = false
+		scene.exploration_map.canvas.chart_caption = "FURNACE VENTS / SURVEYED EXTENT"
+		scene.exploration_map.canvas.public_anchor = FurnaceVentsLayout.SPAWN
+		(scene.exploration_map.find_child("Legend",true,false) as Label).text = "▲ YOU / vessel position\n◇ VENT ANCHOR / Halcyon access\n— Surveyed extent"
+		scene.exploration_map.refresh()
+	elif caves():
 		scene.exploration_map.presentation_bounds = Rect2(DrownedCavesLayout.CAMERA)
 		scene.exploration_map.canvas.has_report = false
 		scene.exploration_map.canvas.survey_enabled = false

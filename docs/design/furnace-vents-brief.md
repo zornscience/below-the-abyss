@@ -1,7 +1,10 @@
 # The Furnace Vents (Zone 4): chapter brief
 
 **Status: decisions made by Claude on 2026-11-29 under the designer's delegation ("Decide for me and build
-the rest of the game"). The designer can overturn any of them. Nothing is built yet.** Each numbered issue
+the rest of the game"). The designer can overturn any of them. FV-1 to FV-6 are built (evidence in
+`docs/testing/fv-1/` to `fv-6/`); no human has played them. One change from decision D: the defence point is
+saved with the Defend decision itself, not at the debrief, so it cannot be lost or duplicated; the debrief reports
+it.** Each numbered issue
 below becomes one PR, merged in order. All numbers are provisional and live in Resources, never constants.
 FV-1 to FV-6 are placeholders, like DC-1 to DC-6 were.
 

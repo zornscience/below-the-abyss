@@ -100,6 +100,8 @@ static func decode(value: Variant) -> Dictionary:
 	if (String(DrownedCavesData.CRYSTAL_LEAVE) in data.story.decisions or String(DrownedCavesData.CRYSTAL_TAKE) in data.story.decisions) and not claimed: return {"error":ERR_INVALID_DATA}
 	# FV-5: the drill decision exists only after the vents data core is recorded, which is where it is offered.
 	if (String(FurnaceVentsDrill.SABOTAGE) in data.story.decisions or String(FurnaceVentsDrill.DEFEND) in data.story.decisions) and String(FurnaceVentsData.REQUIRED) not in data.progress.research: return {"error":ERR_INVALID_DATA}
+	# FV-6: Tethys's defence point exists exactly when the drill was defended.
+	if ("tethys-drill-defence" in awards)!=(String(FurnaceVentsDrill.DEFEND) in data.story.decisions): return {"error":ERR_INVALID_DATA}
 	if not twilight.is_empty():
 		for objective: MissionObjective in TwilightShelfData.missions().definition(TwilightShelfData.MISSION).objectives:
 			if String(objective.stable_id) not in twilight.objectives: continue

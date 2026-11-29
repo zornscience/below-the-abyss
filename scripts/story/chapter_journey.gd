@@ -34,9 +34,11 @@ var vents_drones: FurnaceDrones
 var vents_site: FurnaceVentsSite
 var vents_guide: FurnaceVentsGuide
 var vents_drill: FurnaceVentsDrill
-## FV-1 is a foundation build: the vents descent is hidden unless a facilitator launches with --furnace-vents.
-## FV-6 turns it on by default, as DC-6 did for the caves.
-var vents_entry_enabled: bool = OS.get_cmdline_user_args().has("--furnace-vents")
+## The vents descent is offered at the Halcyon dock once Mara's required cave log is recorded (FV-6). A facilitator
+## can launch with --no-furnace-vents to hide it, for a session that should stop at the caves.
+var vents_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-furnace-vents")
+## Smoke-test seam: the release smoke clears this to prove the debrief button is the debrief's only way in.
+var vents_debrief_enabled: bool = true
 ## The descent is offered at the Halcyon dock once the Twilight debrief is claimed (DC-6). A facilitator can
 ## launch with --no-drowned-caves to hide it, for a session that should stop at Twilight.
 var caves_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-drowned-caves")
@@ -156,6 +158,32 @@ func vents_unlocked() -> bool:
 	return caves_unlocked() and scene.research.is_completed(DrownedCavesData.REQUIRED)
 func vents_entry_available() -> bool:
 	return vents_entry_enabled and at_station() and vents_unlocked()
+## The Halcyon debrief for the vents: derived, never saved, offered once the data core is recorded (FV-6).
+## It reports Tethys's response to the drill decision; the defence point itself was saved with the decision.
+func vents_debrief_available() -> bool:
+	return vents_debrief_enabled and at_station() and vents_unlocked() and scene.research.is_completed(FurnaceVentsData.REQUIRED)
+func vents_debrief_text() -> String:
+	var parts: PackedStringArray = []
+	parts.append("Wick: The data core is archived. Director Crane has known for eleven months that Orison is drilling into something alive, and she asked Tethys to slow Lantern-1 down.\n\nOkafor: I am putting that in the station record. All of it.")
+	if scene.story.has_decision(FurnaceVentsDrill.SABOTAGE):
+		parts.append("Crane: Tethys has lost Orison's drill head and will not pay for this expedition. There is no allowance for the Furnace Vents.\n\nOkafor: The report says pressure failure. Leave it that way.")
+	elif scene.story.has_decision(FurnaceVentsDrill.DEFEND):
+		parts.append("Crane: Tethys is grateful. One research point has been credited to Lantern-2 for the defence of Orison.\n\nOkafor: The Wardens will not forget that pulse. Neither will I.")
+	else:
+		parts.append("Okafor: The drill is still turning, and the Wardens are still fighting it. That decision is still waiting at the drill head.")
+	match FurnaceVentsGuide.variant(scene.story):
+		&"listeners": parts.append("Wick: The lights under the shelf went out once we were past them. They were for us.")
+		&"keepers": parts.append("Wick: Nothing lit the way down there. I think something chose not to.")
+	var recorded: int = 0
+	for id: StringName in FurnaceVentsData.ids():
+		if scene.research.is_completed(id): recorded += 1
+	parts.append("Archived from the vents: %d of %d records." % [recorded,FurnaceVentsData.ids().size()])
+	parts.append("Okafor: Mara went further down than Orison. The Hollow Plain is the next investigation; that region is not playable in this build.")
+	return "\n\n".join(parts)
+func show_vents_debrief() -> void:
+	if not vents_debrief_available(): return
+	scene.revision.ui.dock_page.hide()
+	scene.revision.ui.show_story_page("HALCYON / THE FURNACE VENTS",vents_debrief_text(),"Return to operations",_back_to_dock,&"VentsDebriefBack",_back_to_dock)
 func refresh_vents_guide() -> void:
 	vents_guide.set_enabled(vents() and FurnaceVentsGuide.available(scene.story))
 func vents_guidance() -> String:
@@ -180,7 +208,7 @@ func caves_debrief_text() -> String:
 	for id: StringName in DrownedCavesData.ids():
 		if scene.research.is_completed(id): recorded += 1
 	parts.append("Archived from the site: %d of %d records. Nothing is awarded for this debrief." % [recorded,DrownedCavesData.ids().size()])
-	parts.append("Okafor: Mara's trail goes deeper. The Furnace Vents are the next investigation; that region is not playable in this build.")
+	parts.append("Okafor: Mara's trail goes deeper, to the Furnace Vents below the caves. Lantern-2 can descend from the dock.")
 	return "\n\n".join(parts)
 func show_caves_debrief() -> void:
 	if not caves_debrief_available(): return

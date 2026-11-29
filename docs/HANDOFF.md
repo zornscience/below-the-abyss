@@ -25,7 +25,7 @@ Everything here is checked against the repo or marked as unverified.
   (Twilight sonar/discovery wiring). `tools/lint_release_safety.py` enforces it.
 - **Debug-only tests prove nothing about release builds.** Every new wiring needs a `ReleaseSmoke` check
   (`scripts/playtesting/release_smoke.gd`, playtest export only) AND a negative `--break-*-wiring`
-  case that must fail. CI runs all of them (31 negatives as of FV-5).
+  case that must fail. CI runs all of them (32 negatives as of FV-6).
 - **Do not weaken assertions or raise timeouts to pass.** If a behaviour changes on purpose, say so in
   the commit (see the radio id test change).
 - **Wait for the PR's own CI to be green before merging.** PR #43 merged 30 s after a failed run.
@@ -111,7 +111,7 @@ but **no human has played it**.
 **Furnace Vents (Zone 4).** Planned in `docs/design/furnace-vents-brief.md` (decisions made by Claude under
 delegation, 2026-11-29) as FV-1 to FV-6. **FV-1** (region foundation) adds journey phase `vents`, a 4,000 m
 pressure fit, a graybox plain, entry from Halcyon after Mara's required cave log, anchor return and
-recovery. It is **hidden behind `-- --furnace-vents`** and has no objectives. Evidence:
+recovery (hidden until FV-6 turned it on). Evidence:
 `docs/testing/fv-1/README.md`. **FV-2** (heat and navigation) adds a heat curtain of two in-step thermal vents
 under a curtain wall, a longer cool bypass, Orison's drill string as the landmark, and the vents' own
 battery and oxygen rates (`docs/testing/fv-2/README.md`). **FV-3** adds two avoid-only Tethys drones that hear pings, pursue and
@@ -119,7 +119,10 @@ damage on contact, cannot be destroyed and ignore blasts (`docs/testing/fv-3/REA
 (the drone data core with Crane's messages is required), and the crystal payoff: Listener lights on the cool
 bypass for a left crystal, one Keeper line for a taken one. All text is draft (`docs/testing/fv-4/README.md`). **FV-5** adds the drill choice at Orison's drill head after the data core:
 Sabotage (+25, `zone4-drill-sabotaged`) or Defend (-25, `zone4-wardens-hostile`), with a staged, drawn
-Warden attack and no fight (`docs/testing/fv-5/README.md`).
+Warden attack and no fight (`docs/testing/fv-5/README.md`). **FV-6** closes the chapter: a derived Halcyon vents debrief with a
+Zone 5 teaser, the Defend point (`tethys-drill-defence`, saved with the decision; Sabotage pays nothing), and
+the descent **on by default** (`-- --no-furnace-vents` hides it). The chapter is built end to end and **no
+human has played it** (`docs/testing/fv-6/README.md`).
 
 **Fixed hazard (2026-11-27, PR #69).** A release export segfaulted when a scene change landed in the same
 frame as deferred UI callbacks (tutorial layout, accessibility reflow, story-read reset, recovery

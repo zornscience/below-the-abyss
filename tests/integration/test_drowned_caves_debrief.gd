@@ -162,7 +162,8 @@ func test_a_released_sentinel_that_was_killed_is_a_loss_not_a_guide() -> void:
 	assert_false(text.contains("lit the way"))
 func test_every_debrief_has_the_teaser_the_record_count_and_nothing_hostile() -> void:
 	var text: String = await _debrief_after(TwilightShelfData.RELEASE,false,&"")
-	assert_string_contains(text,"The Furnace Vents are the next investigation; that region is not playable in this build.")
+	# Changed on purpose in FV-6: the vents are now playable, so the teaser points at the descent.
+	assert_string_contains(text,"Mara's trail goes deeper, to the Furnace Vents below the caves.")
 	assert_string_contains(text,"Nothing is awarded for this debrief.")
 	assert_string_contains(text,"Archived from the site: 1 of 4 records.")
 	for word: String in ["attack","hostile","hunt","weapon","enemy","kill"]:

@@ -61,7 +61,8 @@ func _descend() -> void:
 	await wait_physics_frames(2)
 ## A detached story with the given choices, built through preview_choice so flags and resonance match.
 func _story(decisions: Array[String]) -> StoryState:
-	var story: StoryState = StoryState.new()
+	# StoryState is a Node: autofree it, or its catalog resources outlive the run.
+	var story: StoryState = autofree(StoryState.new())
 	assert_eq(story.configure(),OK)
 	for id: String in decisions:
 		var preview: Dictionary = story.preview_choice(StringName(id))

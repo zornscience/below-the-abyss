@@ -44,11 +44,12 @@ static func knows(id: StringName) -> bool:
 static func catalog_records() -> Array[Dictionary]:
 	var result: Array[Dictionary] = all_records()
 	result.append_array(DrownedCavesData.records())
+	result.append_array(FurnaceVentsData.records())
 	return result
 static func discoveries() -> DiscoveryCatalog:
 	var catalog: DiscoveryCatalog = ShelfChapterData.discoveries(true)
-	# Wide enough for the Drowned Caves' records (x to about 56,000, y to 8,000 at 0.25 m per unit).
-	catalog.survey_bounds = Rect2(0,0,57000,8200)
+	# Wide enough for the Drowned Caves' and the Furnace Vents' records (x to about 56,000, y to about 11,800).
+	catalog.survey_bounds = Rect2(0,0,57000,12200)
 	for item: Dictionary in catalog_records():
 		var point: PointOfInterest = PointOfInterest.new()
 		point.stable_id = StringName(item.id+"-poi")

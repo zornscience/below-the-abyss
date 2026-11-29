@@ -587,6 +587,8 @@ func _verify_vents(game: ShelfPrototype) -> bool:
 		return false
 	if not _verify_vents_drones(game):
 		return false
+	if not await _verify_vents_site(game):
+		return false
 	vessel.global_position = FurnaceVentsLayout.SPAWN
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)
@@ -671,6 +673,40 @@ func _verify_vents_drones(game: ShelfPrototype) -> bool:
 	vessel.hull_system.restore_snapshot(vessel.hull_system.max_hull)
 	drones.reset_session()
 	print("RELEASE_VENTS_DRONES_WIRING_PASS")
+	return true
+
+
+## FV-4 in this exact binary: the five vents records are registered and scannable only in the vents, and
+## scanning the required data core through the real scanner commits a checkpoint the schema accepts and
+## shows the record's text. Plain statements only: assert() is stripped from exports.
+func _verify_vents_site(game: ShelfPrototype) -> bool:
+	if OS.get_cmdline_user_args().has("--break-vents-site-wiring"): game.journey.vents_site.set_enabled(false)
+	var ids: Array[StringName] = FurnaceVentsData.ids()
+	if ids.size()!=5:
+		push_error("RELEASE_VENTS_SITE_WIRING_FAIL records")
+		return false
+	for id: StringName in ids:
+		var target: ScientificScanTarget = game.region.get_node_or_null(String(id)) as ScientificScanTarget
+		if game.research.definition(id)==null or target==null or not target.scan_enabled or not game.journey.vents_site.enabled:
+			push_error("RELEASE_VENTS_SITE_WIRING_FAIL target "+String(id))
+			return false
+	var vessel: SubmarineController = game.submarine
+	var required: StringName = FurnaceVentsData.REQUIRED
+	vessel.global_position = FurnaceVentsData.record(required).at-Vector2(90,0)
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(true)
+	await get_tree().physics_frame
+	var requested: Error = vessel.scanner.request_scan(required)
+	var advanced: Error = vessel.scanner.advance(5.0)
+	vessel.set_simulation_enabled(false)
+	var text: String = String(game.revision.ui.notifications.texts.get(String(required),""))
+	var stored: Variant = JSON.parse_string(FileAccess.get_file_as_string(game.saves.store.path))
+	var decoded: Error = ExpeditionSchema.decode(stored.duplicate(true)).error if stored is Dictionary else ERR_INVALID_DATA
+	var saved: bool = stored is Dictionary and String(required) in stored.progress.research
+	if requested!=OK or advanced!=OK or not game.research.is_completed(required) or text!=String(FurnaceVentsData.record(required).text) or not saved or decoded!=OK:
+		push_error("RELEASE_VENTS_SITE_WIRING_FAIL scan requested=%s completed=%s saved=%s decoded=%s" % [error_string(requested),game.research.is_completed(required),saved,error_string(decoded)])
+		return false
+	print("RELEASE_VENTS_SITE_WIRING_PASS")
 	return true
 
 

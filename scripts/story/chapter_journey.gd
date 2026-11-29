@@ -31,6 +31,8 @@ var caves_shrine: DrownedCavesShrine
 var vents_layout: FurnaceVentsLayout
 var vents_field: FurnaceVentsField
 var vents_drones: FurnaceDrones
+var vents_site: FurnaceVentsSite
+var vents_guide: FurnaceVentsGuide
 ## FV-1 is a foundation build: the vents descent is hidden unless a facilitator launches with --furnace-vents.
 ## FV-6 turns it on by default, as DC-6 did for the caves.
 var vents_entry_enabled: bool = OS.get_cmdline_user_args().has("--furnace-vents")
@@ -71,6 +73,10 @@ func setup(game: ShelfPrototype) -> void:
 	vents_drones.name = "VentsDrones"
 	add_child(vents_drones)
 	vents_drones.setup(scene,vents_layout)
+	vents_guide = FurnaceVentsGuide.new()
+	vents_layout.add_child(vents_guide)
+	vents_guide.setup(scene)
+	scene.saves.checkpoint_restored.connect(refresh_vents_guide)
 	caves_tunnels = TwilightTunnels.new()
 	caves_tunnels.systems = DrownedCavesLayout.TUNNELS
 	caves_layout.add_child(caves_tunnels)
@@ -110,6 +116,9 @@ func setup(game: ShelfPrototype) -> void:
 	caves_shrine = DrownedCavesShrine.new()
 	caves_layout.add_child(caves_shrine)
 	caves_shrine.setup(scene,self)
+	vents_site = FurnaceVentsSite.new()
+	vents_layout.add_child(vents_site)
+	vents_site.setup(scene,self)
 	state = scene.saves._state.journey.duplicate(true)
 	scene.expedition_log.finish_available = can_finish
 	scene.expedition_log.finish_requested.connect(offer_finish)
@@ -143,8 +152,11 @@ func vents_unlocked() -> bool:
 	return caves_unlocked() and scene.research.is_completed(DrownedCavesData.REQUIRED)
 func vents_entry_available() -> bool:
 	return vents_entry_enabled and at_station() and vents_unlocked()
+func refresh_vents_guide() -> void:
+	vents_guide.set_enabled(vents() and FurnaceVentsGuide.available(scene.story))
 func vents_guidance() -> String:
-	return "◇ Cross the heat curtain between pulses, or take the cool bypass · Tethys drones patrol the east · keep the sonar quiet near them · no objectives yet"
+	if vents_site.is_required_done(): return "✓ Crane's messages recorded · the drill log, Mara's log and two vent records are optional · return to the anchor when ready"
+	return "◇ Reach the drone wreck in the east and scan its data core · cross the heat curtain between pulses or take the cool bypass · keep the sonar quiet near drones"
 ## The Halcyon debrief for the caves: derived, never saved, offered once Mara's required log is recorded.
 func caves_debrief_available() -> bool:
 	return caves_debrief_enabled and at_station() and caves_unlocked() and scene.research.is_completed(DrownedCavesData.REQUIRED)
@@ -176,6 +188,7 @@ func _back_to_dock() -> void:
 func log_text() -> String:
 	var parts: PackedStringArray = [expedition.log_text()]
 	for entry: NarrativeEntry in caves_site.entries(): parts.append(entry.title+"\n"+entry.text)
+	for entry: NarrativeEntry in vents_site.entries(): parts.append(entry.title+"\n"+entry.text)
 	return "\n\n".join(parts)
 func refresh_caves_guide() -> void:
 	caves_guide.set_enabled(caves() and DrownedCavesGuide.available(scene.story))
@@ -230,7 +243,7 @@ func descend_caves() -> void:
 	await _transfer("caves",true)
 func offer_vents() -> void:
 	if not vents_entry_available(): return
-	_show("THE FURNACE VENTS / DESCENT","Lantern-2 will be serviced and refitted with a 4,000 m pressure baseline, then lowered to the vent anchor at about 2,200 m. A heat curtain blocks the direct way east: cross it between pulses, or take the longer cool bypass under the shelf. The cooling plant works harder here, so battery drains faster. This build has no objectives yet. The vent anchor returns you to Halcyon.","Descend",descend_vents,&"BeginVents")
+	_show("THE FURNACE VENTS / DESCENT","Lantern-2 will be serviced and refitted with a 4,000 m pressure baseline, then lowered to the vent anchor at about 2,200 m. A heat curtain blocks the direct way east: cross it between pulses, or take the longer cool bypass under the shelf. Tethys drones patrol beyond it. A wrecked drone in the east may still hold its data core. The cooling plant works harder here, so battery drains faster. The vent anchor returns you to Halcyon.","Descend",descend_vents,&"BeginVents")
 	(scene.revision.ui.find_child("StoryBack",true,false) as Button).text = "Stay at Halcyon"
 func descend_vents() -> void:
 	if not vents_entry_available(): return
@@ -248,7 +261,9 @@ func resume_expedition() -> void:
 	await _transfer("twilight",false)
 func _arrival_notice(phase: String) -> void:
 	if phase=="vents":
-		scene.revision.ui.notifications.enqueue("vents-arrival","Lantern-2 is at the vent anchor. The water is warm. Orison's drill string hangs to the east, past a heat curtain that pulses on a cycle. A cooler way runs under the shelf. Tethys drones patrol beyond it, and they hear our sonar. No objectives here yet. The anchor returns to Halcyon.","Wick")
+		var reaction: String = FurnaceVentsGuide.reaction(scene.story)
+		if not reaction.is_empty(): scene.revision.ui.notifications.enqueue("vents-crystal",reaction,"Wick")
+		scene.revision.ui.notifications.enqueue("vents-arrival","Lantern-2 is at the vent anchor. The water is warm. Orison's drill string hangs to the east, past a heat curtain that pulses on a cycle. A cooler way runs under the shelf. Tethys drones patrol beyond it, and they hear our sonar. A wrecked drone in the east may still hold its data. The anchor returns to Halcyon.","Wick")
 		return
 	if phase!="caves": return
 	scene.revision.ui.notifications.enqueue("caves-arrival","Lantern-2 is at the cave anchor. A flooded passage leads east to the far chamber where Mara's trail ends. Oxygen is the clock here; the anchor returns to Halcyon.","Wick")
@@ -285,6 +300,8 @@ func prepare(value: Dictionary) -> void:
 	vents_layout.set_enabled(vents())
 	vents_field.set_enabled(vents())
 	vents_drones.set_enabled(vents())
+	vents_site.set_enabled(vents())
+	refresh_vents_guide()
 	caves_tunnels.set_enabled(caves())
 	caves_site.set_enabled(caves())
 	caves_shrine.set_enabled(caves())
@@ -324,7 +341,7 @@ func prepare(value: Dictionary) -> void:
 		scene.narrative.debrief_ready_provider = func() -> bool: return false
 		scene.narrative.guidance_provider = caves_guidance
 	elif vents():
-		(scene.route_menu.get_node("%Brief") as Label).text = "The Furnace Vents (foundation build): cross the heat curtain between pulses or take the cool bypass under the shelf. No objectives yet. Return through the vent anchor for Halcyon."
+		(scene.route_menu.get_node("%Brief") as Label).text = "The Furnace Vents: scan the wrecked drone's data core in the east. Cross the heat curtain between pulses or take the cool bypass under the shelf. Return through the vent anchor for Halcyon."
 		(scene.hud.identity_container().get_node("Vessel") as Label).text = "LANTERN-2"
 		scene.region.spawn.position = FurnaceVentsLayout.SPAWN
 		scene.region.camera_bounds = FurnaceVentsLayout.CAMERA
@@ -386,6 +403,7 @@ func entries() -> Array[NarrativeEntry]:
 	var result: Array[NarrativeEntry] = scene.chapter.entries()
 	result.append_array(expedition.entries())
 	result.append_array(caves_site.entries())
+	result.append_array(vents_site.entries())
 	return result
 
 func settle_camera() -> void:

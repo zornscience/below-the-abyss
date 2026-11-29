@@ -59,7 +59,7 @@ python3 tools/smoke_playtest.py <zip> --log /tmp/x.log --break-<name>-wiring   #
 
 ## 4. State of the code (verify before relying)
 
-`main` is at the merge of **PR #71** (`3fe542d`). Merged before PR #50: BTA-057 sonar-driven Twilight
+`main` is at the merge of **PR #78** (`4b7f894`). Merged before PR #50: BTA-057 sonar-driven Twilight
 visibility, 058 resource tension, 059 depth gate + respawn flow + research economy, 060 Rift Stalker, 061
 tunnels and excavation gates, step-1 UX (quiet HUD, radio dismiss and hints, guidance cards), radio id-shape
 fix, audio audit, combat-direction drafts, **PR #48 combat test box**, and **PR #49** (the documentation
@@ -86,6 +86,8 @@ Merged since:
 - **#70** Docs: this section refreshed to PR #69.
 - **#71** `tools/build_playtest_profile.py`: builds a caves-ready template profile in about 2 minutes
   (scripted controller input, checked by a separate Continue). CI builds one combination on every run.
+- **#72** Docs: Furnace Vents brief and delegated decisions.
+- **#73 to #78** Furnace Vents FV-1 to FV-6 (details below).
 
 **Drowned Caves (Zone 3).** The brief (decisions A to D approved 2026-11-21) splits the chapter into six
 PRs, all merged:
@@ -123,6 +125,9 @@ Warden attack and no fight (`docs/testing/fv-5/README.md`). **FV-6** closes the 
 Zone 5 teaser, the Defend point (`tethys-drill-defence`, saved with the decision; Sabotage pays nothing), and
 the descent **on by default** (`-- --no-furnace-vents` hides it). The chapter is built end to end and **no
 human has played it** (`docs/testing/fv-6/README.md`).
+
+**Hollow Plain (Zone 5).** Planned in `docs/design/hollow-plain-brief.md` as HP-1 to HP-5 (decisions made by
+Claude under delegation, 2026-11-29). It goes past the Zone 4 checkpoint at the designer's request. Nothing built yet.
 
 **Fixed hazard (2026-11-27, PR #69).** A release export segfaulted when a scene change landed in the same
 frame as deferred UI callbacks (tutorial layout, accessibility reflow, story-read reset, recovery

@@ -30,6 +30,7 @@ var caves_site: DrownedCavesSite
 var caves_shrine: DrownedCavesShrine
 var vents_layout: FurnaceVentsLayout
 var vents_field: FurnaceVentsField
+var vents_drones: FurnaceDrones
 ## FV-1 is a foundation build: the vents descent is hidden unless a facilitator launches with --furnace-vents.
 ## FV-6 turns it on by default, as DC-6 did for the caves.
 var vents_entry_enabled: bool = OS.get_cmdline_user_args().has("--furnace-vents")
@@ -66,6 +67,10 @@ func setup(game: ShelfPrototype) -> void:
 	vents_field = FurnaceVentsField.new()
 	vents_layout.add_child(vents_field)
 	vents_field.setup(scene)
+	vents_drones = FurnaceDrones.new()
+	vents_drones.name = "VentsDrones"
+	add_child(vents_drones)
+	vents_drones.setup(scene,vents_layout)
 	caves_tunnels = TwilightTunnels.new()
 	caves_tunnels.systems = DrownedCavesLayout.TUNNELS
 	caves_layout.add_child(caves_tunnels)
@@ -139,7 +144,7 @@ func vents_unlocked() -> bool:
 func vents_entry_available() -> bool:
 	return vents_entry_enabled and at_station() and vents_unlocked()
 func vents_guidance() -> String:
-	return "◇ Cross the heat curtain between pulses, or take the cool bypass under the shelf · Orison's drill string is east · no objectives yet"
+	return "◇ Cross the heat curtain between pulses, or take the cool bypass · Tethys drones patrol the east · keep the sonar quiet near them · no objectives yet"
 ## The Halcyon debrief for the caves: derived, never saved, offered once Mara's required log is recorded.
 func caves_debrief_available() -> bool:
 	return caves_debrief_enabled and at_station() and caves_unlocked() and scene.research.is_completed(DrownedCavesData.REQUIRED)
@@ -243,7 +248,7 @@ func resume_expedition() -> void:
 	await _transfer("twilight",false)
 func _arrival_notice(phase: String) -> void:
 	if phase=="vents":
-		scene.revision.ui.notifications.enqueue("vents-arrival","Lantern-2 is at the vent anchor. The water is warm. Orison's drill string hangs to the east, past a heat curtain that pulses on a cycle. A cooler way runs under the shelf. No objectives here yet. The anchor returns to Halcyon.","Wick")
+		scene.revision.ui.notifications.enqueue("vents-arrival","Lantern-2 is at the vent anchor. The water is warm. Orison's drill string hangs to the east, past a heat curtain that pulses on a cycle. A cooler way runs under the shelf. Tethys drones patrol beyond it, and they hear our sonar. No objectives here yet. The anchor returns to Halcyon.","Wick")
 		return
 	if phase!="caves": return
 	scene.revision.ui.notifications.enqueue("caves-arrival","Lantern-2 is at the cave anchor. A flooded passage leads east to the far chamber where Mara's trail ends. Oxygen is the clock here; the anchor returns to Halcyon.","Wick")
@@ -279,6 +284,7 @@ func prepare(value: Dictionary) -> void:
 	caves_layout.set_enabled(caves())
 	vents_layout.set_enabled(vents())
 	vents_field.set_enabled(vents())
+	vents_drones.set_enabled(vents())
 	caves_tunnels.set_enabled(caves())
 	caves_site.set_enabled(caves())
 	caves_shrine.set_enabled(caves())

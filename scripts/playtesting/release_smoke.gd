@@ -585,11 +585,13 @@ func _verify_vents(game: ShelfPrototype) -> bool:
 		return false
 	if not _verify_vents_heat(game):
 		return false
+	if not _verify_vents_drones(game):
+		return false
 	vessel.global_position = FurnaceVentsLayout.SPAWN
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)
 	await journey.return_to_station()
-	if not journey.at_station() or journey.vents() or journey.vents_layout.visible or journey.vents_field.enabled:
+	if not journey.at_station() or journey.vents() or journey.vents_layout.visible or journey.vents_field.enabled or journey.vents_drones.enabled:
 		push_error("RELEASE_VENTS_WIRING_FAIL anchor return save_status="+game.saves.status)
 		return false
 	print("RELEASE_VENTS_WIRING_PASS")
@@ -629,6 +631,46 @@ func _verify_vents_heat(game: ShelfPrototype) -> bool:
 	vessel.hull_system.restore_snapshot(vessel.hull_system.max_hull)
 	field.reset_session()
 	print("RELEASE_VENTS_HEAT_WIRING_PASS")
+	return true
+
+
+## FV-3 in this exact binary: both drones are live in the vents with their receivers on the bus, a ping
+## draws one to investigate, pursuit contact damages the hull with the drone's own cause, and a drone has
+## no damage receiver. Plain statements only: assert() is stripped from exports.
+func _verify_vents_drones(game: ShelfPrototype) -> bool:
+	var drones: FurnaceDrones = game.journey.vents_drones
+	if OS.get_cmdline_user_args().has("--break-vents-drones-wiring"): drones.set_enabled(false)
+	var vessel: SubmarineController = game.submarine
+	vessel.set_simulation_enabled(true)
+	var live: bool = drones.enabled and drones.actors.size()==FurnaceDrones.PROFILES.size()
+	for actor: TethysDrone in drones.actors:
+		live = live and actor.visible and actor.receiver.enabled and actor.receiver.get_bus()==game.get_node("AcousticBus")
+		for node: Node in actor.get_children(): live = live and not node is BlastReceiver
+	if not live:
+		vessel.set_simulation_enabled(false)
+		push_error("RELEASE_VENTS_DRONES_WIRING_FAIL live enabled=%s actors=%d" % [drones.enabled,drones.actors.size()])
+		return false
+	# The simulation stays on: a suspended drone never builds its navigation, and contact needs a clear line.
+	var actor: TethysDrone = drones.actors[0]
+	actor.set_physics_process(false)
+	var stepped: Error = actor.advance_simulation(0)
+	var ping: AcousticEvent = AcousticEvent.create(&"release/vents-ping",&"neris-01/sonar",&"active_sonar",&"scientific",actor.global_position,1,1600,0)
+	var offered: Error = actor.hunt.offer(ping,1,0,actor.position)
+	actor.hunt.sense(actor.position,true,true)
+	actor.hunt.advance(0.01,actor.position)
+	actor.hunt.advance(actor.hunt.profile.warning_seconds,actor.position)
+	vessel.global_position = actor.global_position
+	var hull: float = vessel.hull_system.hull
+	actor._after_step(0.01)
+	var cause: bool = vessel.hull_system.hull<hull and vessel.hull_system.last_damage_source==&"tethys-drone/contact"
+	actor.set_physics_process(true)
+	vessel.set_simulation_enabled(false)
+	if stepped!=OK or offered!=OK or actor.hunt.phase!=RiftStalkerState.Phase.PURSUE or not cause:
+		push_error("RELEASE_VENTS_DRONES_WIRING_FAIL pursuit offered=%s phase=%d cause=%s" % [error_string(offered),actor.hunt.phase,cause])
+		return false
+	vessel.hull_system.restore_snapshot(vessel.hull_system.max_hull)
+	drones.reset_session()
+	print("RELEASE_VENTS_DRONES_WIRING_PASS")
 	return true
 
 

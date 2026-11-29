@@ -529,7 +529,7 @@ func finish_sunlit_return() -> Error:
 	return result
 
 func transfer_chapter(phase: String,restock: bool) -> Error:
-	if _scene.journey==null or _busy or not _ready_to_write or _scene.submarine.is_physics_processing() or phase not in ["twilight","refit","caves","vents"]: return ERR_UNAVAILABLE
+	if _scene.journey==null or _busy or not _ready_to_write or _scene.submarine.is_physics_processing() or phase not in ["twilight","refit","caves","vents","plain"]: return ERR_UNAVAILABLE
 	var old: Dictionary = journey_snapshot()
 	if phase=="refit" and (not _scene.journey.near_tether() or not restock): return ERR_UNAVAILABLE
 	if phase=="twilight" and (old.phase not in ["sunlit","refit"] or restock==old.commissioned): return ERR_UNAVAILABLE
@@ -537,6 +537,8 @@ func transfer_chapter(phase: String,restock: bool) -> Error:
 	if phase=="caves" and (old.phase!="refit" or not restock or not _scene.journey.caves_unlocked()): return ERR_UNAVAILABLE
 	# The Furnace Vents: only from Halcyon, only after Mara's required cave log, fully supplied (FV-1).
 	if phase=="vents" and (old.phase!="refit" or not restock or not _scene.journey.vents_unlocked()): return ERR_UNAVAILABLE
+	# The Hollow Plain: only from Halcyon, only after the vents data core and the drill decision (HP-1).
+	if phase=="plain" and (old.phase!="refit" or not restock or not _scene.journey.plain_unlocked()): return ERR_UNAVAILABLE
 	if not _scene.chapter.concluded(): return ERR_UNAVAILABLE
 	var service: Dictionary = _scene.station.quote_arrival_service(_scene.submarine) if phase=="refit" else {}
 	if phase=="refit" and not service.has("after"): return service.error
@@ -550,7 +552,7 @@ func transfer_chapter(phase: String,restock: bool) -> Error:
 		var twilight_record: Dictionary = candidate.progress.missions[String(TwilightShelfData.MISSION)]
 		if twilight_record.state=="available": twilight_record.state = "accepted"
 		candidate.region_id = ExpeditionJourneyState.region(candidate.journey)
-		_transfer_player(candidate,DrownedCavesLayout.SPAWN if phase=="caves" else (FurnaceVentsLayout.SPAWN if phase=="vents" else TwilightShelfLayout.SPAWN),restock)
+		_transfer_player(candidate,DrownedCavesLayout.SPAWN if phase=="caves" else (FurnaceVentsLayout.SPAWN if phase=="vents" else (HollowPlainLayout.SPAWN if phase=="plain" else TwilightShelfLayout.SPAWN)),restock)
 	var completed_now: bool = phase=="refit" and _refit_completes(candidate)
 	var result: Error = _write(candidate,"Chapter transfer committed; expedition progress preserved.")
 	if result!=OK: return result

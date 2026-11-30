@@ -3,8 +3,10 @@ extends Node
 ## One screen pass; cached collision outlines. Never changes gameplay eligibility.
 ## HP-2: the same darkness covers the Hollow Plain, with its own darker profile and its own outlines.
 ## LG-2: and the Lumen Gardens, lit, dim or dark by the Resonance tier read on arrival.
+## HT-2: and the Halvard Trench, the darkest profile yet.
 const TWILIGHT_PROFILE: TwilightVisibilityProfile = preload("res://resources/balance/twilight_visibility.tres")
 const PLAIN_PROFILE: TwilightVisibilityProfile = preload("res://resources/balance/hollow_plain_visibility.tres")
+const TRENCH_PROFILE: TwilightVisibilityProfile = preload("res://resources/balance/halvard_trench_visibility.tres")
 ## Indexed by StoryState.Tier: HOSTILE (dark), NEUTRAL (dim), LISTENER (lit).
 const GARDENS_PROFILES: Array[TwilightVisibilityProfile] = [preload("res://resources/balance/lumen_gardens_dark_visibility.tres"),preload("res://resources/balance/lumen_gardens_dim_visibility.tres"),preload("res://resources/balance/lumen_gardens_lit_visibility.tres")]
 var profile: TwilightVisibilityProfile = TWILIGHT_PROFILE
@@ -12,6 +14,8 @@ var profile: TwilightVisibilityProfile = TWILIGHT_PROFILE
 var plain_enabled: bool = true
 ## Smoke-test seam: the release smoke clears this to prove the gardens' tier light is wired.
 var gardens_enabled: bool = true
+## Smoke-test seam: the release smoke clears this to prove the trench darkness is wired.
+var trench_enabled: bool = true
 var _source: Node2D
 var scene: ShelfPrototype
 var veil: CanvasLayer
@@ -32,7 +36,7 @@ var _epoch: int = 0
 var _sample: float = 0.0
 var _distance: float = INF
 func setup(game: ShelfPrototype) -> Error:
-	if not TWILIGHT_PROFILE.is_valid() or not PLAIN_PROFILE.is_valid(): return ERR_INVALID_PARAMETER
+	if not TWILIGHT_PROFILE.is_valid() or not PLAIN_PROFILE.is_valid() or not TRENCH_PROFILE.is_valid(): return ERR_INVALID_PARAMETER
 	for gardens: TwilightVisibilityProfile in GARDENS_PROFILES:
 		if not gardens.is_valid(): return ERR_INVALID_PARAMETER
 	scene = game
@@ -95,16 +99,19 @@ func _sonar_state_changed() -> void:
 		clear_echoes()
 func clear_echoes() -> void:
 	for index: int in range(8): speeds[index] = 0
-## True in a region this darkness covers: the Twilight Shelf, the Hollow Plain (HP-2) or the Lumen Gardens (LG-2).
+## True in a region this darkness covers: the Twilight Shelf, the Hollow Plain (HP-2), the Lumen Gardens (LG-2) or the
+## Halvard Trench (HT-2).
 func covers() -> bool:
-	return scene.journey.active() or (plain_enabled and scene.journey.plain()) or (gardens_enabled and scene.journey.gardens())
+	return scene.journey.active() or (plain_enabled and scene.journey.plain()) or (gardens_enabled and scene.journey.gardens()) or (trench_enabled and scene.journey.trench())
 ## The layout whose outlines and transform the darkness follows.
 func source() -> Node2D:
 	if scene.journey.gardens(): return scene.journey.gardens_layout
+	if scene.journey.trench(): return scene.journey.trench_layout
 	return scene.journey.plain_layout if scene.journey.plain() else scene.journey.layout
 ## The profile for the covered region; in the gardens, the one for the tier read on arrival.
 func wanted_profile() -> TwilightVisibilityProfile:
 	if scene.journey.gardens(): return GARDENS_PROFILES[clampi(scene.journey.gardens_tier,0,GARDENS_PROFILES.size()-1)]
+	if scene.journey.trench(): return TRENCH_PROFILE
 	return PLAIN_PROFILE if scene.journey.plain() else TWILIGHT_PROFILE
 ## Switch profile and outlines when the covered region changes. Cheap when nothing changed.
 func _follow_region() -> void:

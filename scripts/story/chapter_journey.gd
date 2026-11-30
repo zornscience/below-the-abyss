@@ -19,6 +19,8 @@ const VENTS_RESOURCES: SubmarineResourceConfig = preload("res://resources/balanc
 const PLAIN_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/hollow_plain_resources.tres")
 ## LG-2: warm water, so oxygen drains a little slower than on the plain.
 const GARDENS_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/lumen_gardens_resources.tres")
+## HT-2: cold and pressure load the plant, so the battery drains faster; oxygen as on the plain.
+const TRENCH_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/halvard_trench_resources.tres")
 var scene: ShelfPrototype
 var tunnels: TwilightTunnels
 var habitat: TwilightHabitat
@@ -67,6 +69,9 @@ var gardens_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-lumen
 ## Smoke-test seam: the release smoke clears this to prove the gardens debrief is wired.
 var gardens_debrief_enabled: bool = true
 var trench_layout: HalvardTrenchLayout
+var trench_pressure: HalvardTrenchPressure
+## The Resonance tier read on arrival in the trench (as in the gardens). HT-3 and HT-5 read it; it is held for the visit.
+var trench_tier: int = StoryState.Tier.NEUTRAL
 ## HT-1 is a foundation build: the trench is hidden unless a facilitator launches with --halvard-trench. HT-6 turns it on.
 var trench_entry_enabled: bool = OS.get_cmdline_user_args().has("--halvard-trench")
 ## The vents descent is offered at the Halcyon dock once Mara's required cave log is recorded (FV-6). A facilitator
@@ -94,7 +99,7 @@ func setup(game: ShelfPrototype) -> void:
 	set_physics_process(false)
 	var title: Label = scene.route_menu.find_child("Title",true,false) as Label
 	_pause_title = title.text if title!=null else "EXPEDITION / PAUSED"
-	assert(PRESSURE_FIT.is_valid() and CAVES_PRESSURE_FIT.is_valid() and VENTS_PRESSURE_FIT.is_valid() and PLAIN_PRESSURE_FIT.is_valid() and GARDENS_PRESSURE_FIT.is_valid() and TRENCH_PRESSURE_FIT.is_valid() and CAVES_RESOURCES.is_valid() and VENTS_RESOURCES.is_valid() and PLAIN_RESOURCES.is_valid() and GARDENS_RESOURCES.is_valid())
+	assert(PRESSURE_FIT.is_valid() and CAVES_PRESSURE_FIT.is_valid() and VENTS_PRESSURE_FIT.is_valid() and PLAIN_PRESSURE_FIT.is_valid() and GARDENS_PRESSURE_FIT.is_valid() and TRENCH_PRESSURE_FIT.is_valid() and CAVES_RESOURCES.is_valid() and VENTS_RESOURCES.is_valid() and PLAIN_RESOURCES.is_valid() and GARDENS_RESOURCES.is_valid() and TRENCH_RESOURCES.is_valid())
 	layout = TwilightShelfLayout.new()
 	scene.region.add_child(layout)
 	layout.configure(scene.chapter.dressing.rocks._paint)
@@ -110,6 +115,9 @@ func setup(game: ShelfPrototype) -> void:
 	trench_layout = HalvardTrenchLayout.new()
 	scene.region.add_child(trench_layout)
 	trench_layout.configure(scene.chapter.dressing.rocks._paint)
+	trench_pressure = HalvardTrenchPressure.new()
+	trench_layout.add_child(trench_pressure)
+	trench_pressure.setup(scene)
 	gardens_layout = LumenGardensLayout.new()
 	scene.region.add_child(gardens_layout)
 	gardens_layout.configure(scene.chapter.dressing.rocks._paint)
@@ -466,7 +474,8 @@ func resume_expedition() -> void:
 	await _transfer("twilight",false)
 func _arrival_notice(phase: String) -> void:
 	if phase=="trench":
-		scene.revision.ui.notifications.enqueue("trench-arrival","Wick: Lantern-2 is at the lip of the Halvard Trench, about 8,250 metres down. Everything below us is darker and deeper than anyone has charted. There is no radio contact with Halcyon. This build has no objectives here yet. The anchor returns to Halcyon.","Wick")
+		scene.revision.ui.notifications.renew("trench-arrival")
+		scene.revision.ui.notifications.enqueue("trench-arrival","Wick: Lantern-2 is at the lip of the Halvard Trench, about 8,250 metres down. It is darker here than anywhere we have been: ping to see the walls. There is no radio contact with Halcyon. This build has no objectives here yet. The anchor returns to Halcyon.","Wick")
 		return
 	if phase=="gardens":
 		# Each arrival says what this visit's tier looks like, even if an earlier visit said something else (Codex on #90).
@@ -521,6 +530,10 @@ func prepare(value: Dictionary) -> void:
 	plain_warden.set_enabled(plain())
 	gardens_layout.set_enabled(gardens())
 	trench_layout.set_enabled(trench())
+	if trench():
+		trench_tier = scene.story.tier()
+		trench_pressure.reset_visit()
+	trench_pressure.set_enabled(trench())
 	if gardens():
 		gardens_tier = scene.story.tier()
 		gardens_lights.configure(gardens_tier)
@@ -546,7 +559,7 @@ func prepare(value: Dictionary) -> void:
 	hunt.set_enabled(active())
 	expedition.set_enabled(active())
 	var pools: SubmarineResourceSystem = scene.submarine.resource_system
-	var profile: SubmarineResourceConfig = CAVES_RESOURCES if caves() else (VENTS_RESOURCES if vents() else (PLAIN_RESOURCES if plain() else (GARDENS_RESOURCES if gardens() or trench() else (preload("res://resources/balance/twilight_resources.tres") if active() else _shallow_resources))))
+	var profile: SubmarineResourceConfig = CAVES_RESOURCES if caves() else (VENTS_RESOURCES if vents() else (PLAIN_RESOURCES if plain() else (GARDENS_RESOURCES if gardens() else (TRENCH_RESOURCES if trench() else (preload("res://resources/balance/twilight_resources.tres") if active() else _shallow_resources)))))
 	if pools.configuration!=profile:
 		var battery: float = pools.battery
 		var oxygen: float = pools.oxygen

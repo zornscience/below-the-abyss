@@ -896,6 +896,34 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 	return true
 
 
+## HT-2 in this exact binary: the sonar darkness covers the trench with its profile and outlines, a real ping is
+## recorded as an echo there, the trench runs on its own rates, the tier is read on arrival, and passing 9,000 m makes
+## Wick name the pressure. Plain statements only: assert() is stripped from exports.
+func _verify_trench_dark(game: ShelfPrototype) -> bool:
+	var view: TwilightVisibility = game.journey.visibility
+	if OS.get_cmdline_user_args().has("--break-trench-dark-wiring"): view.trench_enabled = false
+	var vessel: SubmarineController = game.submarine
+	vessel.global_position = HalvardTrenchLayout.SPAWN
+	view._process(0.0)
+	var outlines: bool = view.contours.get_child_count()>=game.journey.trench_layout.bodies.size()
+	if not view.covers() or view.source()!=game.journey.trench_layout or view.profile!=TwilightVisibility.TRENCH_PROFILE or not view.veil.visible or not outlines or vessel.resource_system.configuration!=ChapterJourney.TRENCH_RESOURCES or game.journey.trench_tier!=game.story.tier():
+		push_error("RELEASE_TRENCH_DARK_WIRING_FAIL covers=%s outlines=%s rates=%s tier=%s" % [view.covers(),outlines,vessel.resource_system.configuration==ChapterJourney.TRENCH_RESOURCES,game.journey.trench_tier==game.story.tier()])
+		return false
+	vessel.set_simulation_enabled(true)
+	var pinged: Error = vessel.sonar.request_ping()
+	var echoed: bool = view.speeds[(view.slot+7)%8]>0.0
+	vessel.set_simulation_enabled(false)
+	vessel.global_position = Vector2(HalvardTrenchLayout.SPAWN.x,9100.0/0.25)
+	game.journey.trench_pressure.step()
+	var named: bool = game.revision.ui.notifications.contains_message(HalvardTrenchPressure.line_id(0))
+	vessel.global_position = HalvardTrenchLayout.SPAWN
+	if pinged!=OK or not echoed or not named:
+		push_error("RELEASE_TRENCH_DARK_WIRING_FAIL echo pinged=%s named=%s" % [error_string(pinged),named])
+		return false
+	print("RELEASE_TRENCH_DARK_WIRING_PASS")
+	return true
+
+
 ## HT-1 in this exact binary: with the Zone 6 hull decided, the trench descent is hidden in a normal launch, offered
 ## once the foundation flag is set, and the real descent commits a trench checkpoint the schema accepts, with the
 ## 11,000 m pressure fit, solid geometry sealed at the floor, Halcyon voices still held, and a working anchor return
@@ -931,6 +959,8 @@ func _verify_trench(game: ShelfPrototype) -> bool:
 	var silent: bool = not radio.texts.has("smoke-trench-okafor")
 	if not journey.trench() or vessel.damage_system.get_maximum_depth_m()!=expected_rating or not solid or not open or not region or decoded!=OK or not silent:
 		push_error("RELEASE_TRENCH_WIRING_FAIL region trench=%s rating=%s solid=%s open=%s saved=%s decoded=%s silent=%s" % [journey.trench(),vessel.damage_system.get_maximum_depth_m(),solid,open,region,error_string(decoded),silent])
+		return false
+	if not _verify_trench_dark(game):
 		return false
 	vessel.global_position = HalvardTrenchLayout.SPAWN
 	vessel.velocity = Vector2.ZERO

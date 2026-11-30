@@ -198,7 +198,7 @@ func test_every_record_is_scanned_beside_something_drawn() -> void:
 		var nearest: float = INF
 		for point: Vector2 in drawn: nearest = minf(nearest,point.distance_to(at))
 		assert_lt(nearest,game.research.definition(id).radius,"%s is within scan range of a drawn shape" % id)
-	assert_eq(HalvardTrenchData.record(HalvardTrenchData.ITH_TERRACES).at,HalvardTrenchSite.arch(HalvardTrenchData.ITH_LEDGES[1],0),"the terraces record sits on a drawn arch")
+	assert_eq(HalvardTrenchData.record(HalvardTrenchData.ITH_TERRACES).at,HalvardTrenchData.arch(HalvardTrenchData.ITH_LEDGES[1],0),"the terraces record sits on a drawn arch")
 func test_ith_is_lit_by_the_tier_and_always_drawn_by_shape() -> void:
 	assert_gt(HalvardTrenchSite.lit_windows(StoryState.Tier.LISTENER),HalvardTrenchSite.lit_windows(StoryState.Tier.NEUTRAL))
 	assert_gt(HalvardTrenchSite.lit_windows(StoryState.Tier.NEUTRAL),HalvardTrenchSite.lit_windows(StoryState.Tier.HOSTILE))

@@ -39,17 +39,12 @@ static func lit_windows(tier: int) -> int:
 		StoryState.Tier.HOSTILE: return 0
 	return 2
 ## Where each record is drawn, so the sonar darkness reveals it where a ping's echo or the headlight reaches.
-## The centre of one drawn Ith arch: the ledge index into HalvardTrenchLayout.SHAPES, then the arch on it (0 to 2).
-## The terraces record sits on one, so the scan target is where the city is drawn (Codex on #97).
-static func arch(ledge: int,index: int) -> Vector2:
-	var shelf: Rect2 = HalvardTrenchLayout.SHAPES[ledge]
-	return shelf.position+Vector2(120+index*260,-60)
 ## Every point the trench draws something a record can be scanned beside: the arches, the seam, the archive and
 ## Crane's parking place (drawn by HalvardTrenchTethys).
 static func drawn_points() -> PackedVector2Array:
 	var points: PackedVector2Array = PackedVector2Array()
 	for ledge: int in HalvardTrenchData.ITH_LEDGES:
-		for index: int in range(3): points.append(arch(ledge,index))
+		for index: int in range(3): points.append(HalvardTrenchData.arch(ledge,index))
 	points.append(HalvardTrenchData.record(HalvardTrenchData.CRADLE_ENTRANCE).at)
 	points.append(HalvardTrenchData.record(HalvardTrenchData.KEEPER_ARCHIVE).at)
 	points.append(HalvardTrenchData.CRANE_PARK)
@@ -99,14 +94,14 @@ func _draw() -> void:
 	# Ith: arches and doorways on every ledge, at every tier, so the city reads by shape.
 	for ledge: int in HalvardTrenchData.ITH_LEDGES:
 		for index: int in range(3):
-			var at: Vector2 = arch(ledge,index)+Vector2(0,60)
+			var at: Vector2 = HalvardTrenchData.arch(ledge,index)+Vector2(0,60)
 			draw_arc(at+Vector2(0,-90),70.0,PI,TAU,16,pale,width)
 			draw_line(at+Vector2(-70,-90),at+Vector2(-70,0),pale,width)
 			draw_line(at+Vector2(70,-90),at+Vector2(70,0),pale,width)
 			var lit: bool = (ledge-HalvardTrenchData.ITH_LEDGES[0])*3+index<windows
 			if lit:
 				var pulse: float = 1.0 if _static else 0.8+0.2*sin(_time*1.5+index+ledge)
-				draw_circle(arch(ledge,index),22.0*pulse,Color(0.7,1.0,0.9,0.8))
+				draw_circle(HalvardTrenchData.arch(ledge,index),22.0*pulse,Color(0.7,1.0,0.9,0.8))
 	# The warm seam on the floor: a jagged crack with a faint glow beneath, the way into the Cradle.
 	var seam: Vector2 = HalvardTrenchData.record(HalvardTrenchData.CRADLE_ENTRANCE).at
 	var points: PackedVector2Array = PackedVector2Array([seam+Vector2(-200,120),seam+Vector2(-80,90),seam+Vector2(0,130),seam+Vector2(90,95),seam+Vector2(200,125)])

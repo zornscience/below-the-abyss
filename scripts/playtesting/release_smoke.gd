@@ -896,6 +896,40 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 	return true
 
 
+## HT-3 in this exact binary: the three trench records are live, Ith is lit for the tier held for the visit, and
+## scanning the Cradle's entrance through the real scanner commits a checkpoint the schema accepts and shows its text
+## through Wick. Plain statements only: assert() is stripped from exports.
+func _verify_trench_site(game: ShelfPrototype) -> bool:
+	var site: HalvardTrenchSite = game.journey.trench_site
+	if OS.get_cmdline_user_args().has("--break-trench-site-wiring"): site.set_enabled(false)
+	var live: bool = site.enabled and HalvardTrenchData.ids().size()==3
+	for id: StringName in HalvardTrenchData.ids():
+		var target: ScientificScanTarget = game.region.get_node_or_null(String(id)) as ScientificScanTarget
+		live = live and game.research.definition(id)!=null and target!=null and target.scan_enabled
+	if not live:
+		push_error("RELEASE_TRENCH_SITE_WIRING_FAIL live=false enabled=%s" % site.enabled)
+		return false
+	var vessel: SubmarineController = game.submarine
+	var required: StringName = HalvardTrenchData.REQUIRED
+	vessel.global_position = HalvardTrenchData.record(required).at-Vector2(90,0)
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(true)
+	await get_tree().physics_frame
+	var requested: Error = vessel.scanner.request_scan(required)
+	var advanced: Error = vessel.scanner.advance(5.0)
+	vessel.set_simulation_enabled(false)
+	var stored: Variant = JSON.parse_string(FileAccess.get_file_as_string(game.saves.store.path))
+	var decoded: Error = ExpeditionSchema.decode(stored.duplicate(true)).error if stored is Dictionary else ERR_INVALID_DATA
+	var saved: bool = stored is Dictionary and String(required) in stored.progress.research
+	var text: String = String(game.revision.ui.notifications.texts.get(String(required),""))
+	if requested!=OK or advanced!=OK or not saved or decoded!=OK or text!=String(HalvardTrenchData.record(required).text):
+		push_error("RELEASE_TRENCH_SITE_WIRING_FAIL scan requested=%s saved=%s decoded=%s" % [error_string(requested),saved,error_string(decoded)])
+		return false
+	vessel.global_position = HalvardTrenchLayout.SPAWN
+	print("RELEASE_TRENCH_SITE_WIRING_PASS")
+	return true
+
+
 ## HT-2 in this exact binary: the sonar darkness covers the trench with its profile and outlines, a real ping is
 ## recorded as an echo there, the trench runs on its own rates, the tier is read on arrival, and passing 9,000 m makes
 ## Wick name the pressure. Plain statements only: assert() is stripped from exports.
@@ -961,6 +995,8 @@ func _verify_trench(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_TRENCH_WIRING_FAIL region trench=%s rating=%s solid=%s open=%s saved=%s decoded=%s silent=%s" % [journey.trench(),vessel.damage_system.get_maximum_depth_m(),solid,open,region,error_string(decoded),silent])
 		return false
 	if not _verify_trench_dark(game):
+		return false
+	if not await _verify_trench_site(game):
 		return false
 	vessel.global_position = HalvardTrenchLayout.SPAWN
 	vessel.velocity = Vector2.ZERO

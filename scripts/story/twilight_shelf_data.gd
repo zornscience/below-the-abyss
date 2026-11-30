@@ -46,11 +46,12 @@ static func catalog_records() -> Array[Dictionary]:
 	result.append_array(DrownedCavesData.records())
 	result.append_array(FurnaceVentsData.records())
 	result.append_array(HollowPlainData.records())
+	result.append_array(LumenGardensData.records())
 	return result
 static func discoveries() -> DiscoveryCatalog:
 	var catalog: DiscoveryCatalog = ShelfChapterData.discoveries(true)
-	# Wide enough for the Drowned Caves', Furnace Vents' and Hollow Plain's records (x to 56,000, y to 19,200).
-	catalog.survey_bounds = Rect2(0,0,57000,19400)
+	# Wide enough for the Drowned Caves', Furnace Vents', Hollow Plain's and Lumen Gardens' records (x to 70,000, y to 27,800).
+	catalog.survey_bounds = Rect2(0,0,70200,28000)
 	for item: Dictionary in catalog_records():
 		var point: PointOfInterest = PointOfInterest.new()
 		point.stable_id = StringName(item.id+"-poi")

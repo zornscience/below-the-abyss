@@ -85,6 +85,7 @@ func primary_title() -> String:
 	if scene.journey!=null and scene.journey.vents(): return "Continue The Furnace Vents"
 	if scene.journey!=null and scene.journey.plain(): return "Continue The Hollow Plain"
 	if scene.journey!=null and scene.journey.gardens(): return "Continue The Lumen Gardens"
+	if scene.journey!=null and scene.journey.trench(): return "Continue The Halvard Trench"
 	if scene.journey!=null and scene.journey.state.phase!="sunlit": return "Continue The Twilight Shelf"
 	return "Begin The Sunlit Shallows" if state()=="available" else "Continue The Sunlit Shallows"
 func start() -> void:

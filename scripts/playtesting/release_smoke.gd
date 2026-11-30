@@ -403,6 +403,8 @@ func _verify_caves(game: ShelfPrototype) -> bool:
 		return false
 	if not await _verify_gardens(game):
 		return false
+	if not await _verify_trench(game):
+		return false
 	# Leave Halcyon exactly as the oxygen check does, so the scene change that follows
 	# does not free a scene with an open dock interaction.
 	game.revision.ui.dock_page.hide()
@@ -891,6 +893,53 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 	if not await _verify_gardens_debrief(game):
 		return false
 	print("RELEASE_GARDENS_WIRING_PASS")
+	return true
+
+
+## HT-1 in this exact binary: with the Zone 6 hull decided, the trench descent is hidden in a normal launch, offered
+## once the foundation flag is set, and the real descent commits a trench checkpoint the schema accepts, with the
+## 11,000 m pressure fit, solid geometry sealed at the floor, Halcyon voices still held, and a working anchor return
+## that delivers them. Plain statements only: assert() is stripped from exports.
+func _verify_trench(game: ShelfPrototype) -> bool:
+	var journey: ChapterJourney = game.journey
+	var ui: Node = game.revision.ui
+	game.revision.ui.show_dock()
+	await get_tree().process_frame
+	if journey.trench_entry_available() or ui.find_child("TrenchDescent",true,false)!=null:
+		push_error("RELEASE_TRENCH_WIRING_FAIL the foundation build is offered without its flag")
+		return false
+	journey.trench_entry_enabled = true
+	game.revision.ui.show_dock()
+	await get_tree().process_frame
+	if not journey.trench_unlocked() or ui.find_child("TrenchDescent",true,false)==null:
+		push_error("RELEASE_TRENCH_WIRING_FAIL entry offer unlocked=%s" % journey.trench_unlocked())
+		return false
+	await journey.descend_trench()
+	if OS.get_cmdline_user_args().has("--break-trench-wiring"): journey.trench_layout.set_enabled(false)
+	var vessel: SubmarineController = game.submarine
+	var expected_rating: float = game.revision.tree.hull_ratings[int(game.revision.campaign.ranks.hull)]+ChapterJourney.TRENCH_PRESSURE_FIT.baseline_safe_depth_m-game.revision.tree.hull_ratings[0]
+	var solid: bool = journey.trench_layout.visible and not journey.trench_layout.bodies.is_empty()
+	for rock: GrayboxRock in journey.trench_layout.bodies:
+		solid = solid and rock.collision_layer==1
+	var sealed: Vector2 = Vector2(HalvardTrenchLayout.FAR_END.x,float(HalvardTrenchLayout.CAMERA.end.y)-50.0)
+	var open: bool = game.saves.position_clear(HalvardTrenchLayout.SPAWN,0.0) and game.saves.position_clear(HalvardTrenchLayout.FAR_END,0.0) and not game.saves.position_clear(sealed,0.0)
+	var stored: Variant = JSON.parse_string(FileAccess.get_file_as_string(game.saves.store.path))
+	var decoded: Error = ExpeditionSchema.decode(stored.duplicate(true)).error if stored is Dictionary else ERR_INVALID_DATA
+	var region: bool = stored is Dictionary and stored.get("region_id")==ExpeditionJourneyState.TRENCH
+	var radio: RadioNotifications = ui.notifications
+	radio.enqueue("smoke-trench-okafor","Okafor: Lantern-2?","Okafor")
+	var silent: bool = not radio.texts.has("smoke-trench-okafor")
+	if not journey.trench() or vessel.damage_system.get_maximum_depth_m()!=expected_rating or not solid or not open or not region or decoded!=OK or not silent:
+		push_error("RELEASE_TRENCH_WIRING_FAIL region trench=%s rating=%s solid=%s open=%s saved=%s decoded=%s silent=%s" % [journey.trench(),vessel.damage_system.get_maximum_depth_m(),solid,open,region,error_string(decoded),silent])
+		return false
+	vessel.global_position = HalvardTrenchLayout.SPAWN
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(false)
+	await journey.return_to_station()
+	if not journey.at_station() or journey.trench() or journey.trench_layout.visible or not radio.texts.has("smoke-trench-okafor"):
+		push_error("RELEASE_TRENCH_WIRING_FAIL anchor return delivered=%s save_status=%s" % [radio.texts.has("smoke-trench-okafor"),game.saves.status])
+		return false
+	print("RELEASE_TRENCH_WIRING_PASS")
 	return true
 
 

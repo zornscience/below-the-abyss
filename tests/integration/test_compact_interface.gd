@@ -341,3 +341,20 @@ func test_radio_consumes_remapped_confirm_navigation_commands_without_losing_lat
 	await wait_physics_frames(2)
 	assert_signal_not_emitted(game.torpedoes,"fired")
 	assert_eq(game.torpedoes.ammunition,10)
+## Codex on #91: renewing the message that played last must preview it again, not expire it at once.
+func test_a_renewed_message_previews_again_even_if_it_played_last() -> void:
+	game.revision.start()
+	var radio: RadioNotifications = game.revision.ui.notifications
+	radio.enqueue("renew-probe","Wick: The first time.","Wick")
+	assert_eq(radio.selected,"renew-probe")
+	assert_eq(radio._playing,"renew-probe")
+	radio._process(120)  # played to the end
+	assert_false(radio.panel.visible)
+	radio.renew("renew-probe")
+	radio.enqueue("renew-probe","Wick: The second time.","Wick")
+	assert_eq(radio.selected,"renew-probe","delivered again")
+	assert_gt(radio._remaining,1.0,"a fresh preview clock")
+	radio._process(0.5)
+	assert_true(radio.panel.visible,"still showing after half a second")
+	assert_true(radio.contains_message("renew-probe"))
+

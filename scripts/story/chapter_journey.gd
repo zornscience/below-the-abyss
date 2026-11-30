@@ -412,6 +412,8 @@ func resume_expedition() -> void:
 	await _transfer("twilight",false)
 func _arrival_notice(phase: String) -> void:
 	if phase=="gardens":
+		# Each arrival says what this visit's tier looks like, even if an earlier visit said something else (Codex on #90).
+		scene.revision.ui.notifications.renew("gardens-tier")
 		scene.revision.ui.notifications.enqueue("gardens-tier",gardens_arrival_text(gardens_tier),"Wick")
 		scene.revision.ui.notifications.enqueue("gardens-arrival","Lantern-2 is at the gardens anchor, deeper than any human vessel has been. The water is warmer than it should be. There is no radio contact with Halcyon. There is a light against the far wall to the east. The anchor returns to Halcyon.","Wick")
 		return

@@ -43,6 +43,8 @@ func configure(value: int) -> void:
 	tier = value
 	sethi = SETHI_AT
 	contacted = false
+	# A new visit is a new first contact, and Wick must be able to say it again (Codex on #90).
+	scene.revision.ui.notifications.renew("gardens-sethi")
 	_fade = 0.0 if _static and tier==StoryState.Tier.HOSTILE else 1.0
 	queue_redraw()
 static func opening(value: int) -> String:

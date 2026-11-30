@@ -176,6 +176,15 @@ func collapse() -> void:
 func defer_current() -> void:
 	revision._defer_until = revision._clock+25.0
 	collapse()
+## Forget a delivered or held message so the next enqueue() of the same id delivers it afresh. For lines that belong to
+## one visit and must be spoken again on the next (Codex on #90): enqueue() otherwise ignores an id it has ever seen.
+func renew(id: String) -> void:
+	texts.erase(id)
+	sources.erase(id)
+	_previewed.erase(id)
+	for index: int in range(held.size()-1,-1,-1):
+		if held[index].id==id: held.remove_at(index)
+	remove_message(id)
 func remove_message(id: String) -> void:
 	pending.erase(id)
 	if selected==id:

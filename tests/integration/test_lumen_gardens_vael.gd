@@ -214,3 +214,18 @@ func test_sethi_is_not_contacted_from_the_anchor_and_first_contact_is_once_per_v
 	assert_eq(game.saves.continue_expedition(),OK)
 	assert_false(game.journey.gardens_vael.contacted,"a new arrival is a new first contact")
 	await wait_physics_frames(1)
+## Codex on #90: the radio ignores an id it has ever delivered, so Wick's first-contact line was never spoken again.
+func test_wick_names_first_contact_again_on_a_new_visit() -> void:
+	await _neutral()
+	var vael: LumenGardensVael = game.journey.gardens_vael
+	var radio: RadioNotifications = game.revision.ui.notifications
+	_at_dome()
+	vael.step(0.1)
+	assert_true(radio.contains_message("gardens-sethi"))
+	radio.remove_message("gardens-sethi")  # read
+	assert_eq(game.saves.continue_expedition(),OK)  # a new arrival: prepare() configures the visit
+	_at_dome()
+	game.journey.gardens_vael.step(0.1)
+	assert_true(radio.contains_message("gardens-sethi"),"spoken again on the new visit")
+	await wait_physics_frames(1)
+

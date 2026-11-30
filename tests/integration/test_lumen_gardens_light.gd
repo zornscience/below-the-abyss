@@ -191,3 +191,19 @@ func test_the_lights_and_the_tier_light_are_off_outside_the_gardens() -> void:
 	assert_eq(game.journey.gardens_lights.visible_count(),0)
 	assert_false(game.journey.visibility.covers())
 	await wait_physics_frames(1)
+## Codex on #90: the tier line belongs to each arrival; it must be spoken again, with the tier of that visit.
+func test_wick_names_the_tier_again_on_every_arrival() -> void:
+	await _neutral()
+	var radio: RadioNotifications = game.revision.ui.notifications
+	assert_true(radio.contains_message("gardens-tier"))
+	radio.remove_message("gardens-tier")  # read
+	game.submarine.global_position = LumenGardensLayout.SPAWN
+	game.submarine.set_simulation_enabled(false)
+	await game.journey.return_to_station()
+	await wait_physics_frames(1)
+	game.submarine.set_simulation_enabled(false)
+	await game.journey.descend_gardens()
+	await wait_physics_frames(1)
+	assert_true(radio.contains_message("gardens-tier"),"spoken again on the next arrival")
+	assert_eq(String(radio.texts.get("gardens-tier","")),ChapterJourney.gardens_arrival_text(game.story.tier()))
+

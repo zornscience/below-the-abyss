@@ -50,6 +50,12 @@ func entries() -> Array[NarrativeEntry]:
 		entry.text = item.text
 		result.append(entry)
 	return result
+## Where each record is drawn. Every gardens record has a marker, so the sonar darkness (LG-2) reveals it where a ping's
+## echo or the headlight reaches, as it reveals Lantern-1 on the plain (Codex on #89: the optional sites had none).
+static func markers() -> Dictionary[StringName,Vector2]:
+	var result: Dictionary[StringName,Vector2] = {}
+	for item: Dictionary in LumenGardensData.records(): result[StringName(item.id)] = item.at
+	return result
 func _preferences() -> void:
 	_contrast = bool(scene.settings.snapshot().accessibility.get("high_contrast",false))
 	queue_redraw()
@@ -65,3 +71,16 @@ func _draw() -> void:
 	draw_arc(at+Vector2(0,-120),90.0,0.0,TAU,32,pale,width)
 	# The recorder's place inside, marked once it is recorded.
 	if scene!=null and is_required_done(): draw_rect(Rect2(at+Vector2(-20,-60),Vector2(40,40)),pale,false,width)
+	var found: Dictionary[StringName,Vector2] = markers()
+	# The reef terrace: level steps, each cut to the same height. Shape, not colour, identifies it.
+	var terrace: Vector2 = found[LumenGardensData.TERRACE]
+	for step: int in range(3):
+		var y: float = 40.0-step*28.0
+		draw_line(terrace+Vector2(-130+step*40,y),terrace+Vector2(130-step*40,y),pale,width)
+		draw_line(terrace+Vector2(-130+step*40,y),terrace+Vector2(-130+step*40,y+28.0),pale,width)
+	# The seed-pod drift: a loose cluster of ringed pods, each with a point of light.
+	var drift: Vector2 = found[LumenGardensData.SEED_DRIFT]
+	for pod: int in range(6):
+		var at_pod: Vector2 = drift+Vector2(cos(pod*1.7)*70.0,sin(pod*1.3)*45.0)
+		draw_arc(at_pod,14.0,0.0,TAU,16,pale,width*0.7)
+		draw_circle(at_pod,4.0,Color(1.0,0.9,0.6,0.9))

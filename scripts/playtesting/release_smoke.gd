@@ -872,6 +872,8 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 		return false
 	if not _verify_gardens_light(game):
 		return false
+	if not await _verify_gardens_site(game):
+		return false
 	vessel.global_position = LumenGardensLayout.SPAWN
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)
@@ -880,6 +882,39 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_GARDENS_WIRING_FAIL anchor return delivered=%s save_status=%s" % [radio.texts.has("smoke-gardens-okafor"),game.saves.status])
 		return false
 	print("RELEASE_GARDENS_WIRING_PASS")
+	return true
+
+
+## LG-3 in this exact binary: the three gardens records are live, and scanning Mara's air pocket through the real
+## scanner commits a checkpoint the schema accepts and shows its text through Wick despite the radio silence.
+## Plain statements only: assert() is stripped from exports.
+func _verify_gardens_site(game: ShelfPrototype) -> bool:
+	var site: LumenGardensSite = game.journey.gardens_site
+	if OS.get_cmdline_user_args().has("--break-gardens-site-wiring"): site.set_enabled(false)
+	var live: bool = site.enabled and LumenGardensData.ids().size()==3
+	for id: StringName in LumenGardensData.ids():
+		var target: ScientificScanTarget = game.region.get_node_or_null(String(id)) as ScientificScanTarget
+		live = live and game.research.definition(id)!=null and target!=null and target.scan_enabled
+	if not live:
+		push_error("RELEASE_GARDENS_SITE_WIRING_FAIL live=false enabled=%s" % site.enabled)
+		return false
+	var vessel: SubmarineController = game.submarine
+	var required: StringName = LumenGardensData.REQUIRED
+	vessel.global_position = LumenGardensData.record(required).at-Vector2(90,0)
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(true)
+	await get_tree().physics_frame
+	var requested: Error = vessel.scanner.request_scan(required)
+	var advanced: Error = vessel.scanner.advance(5.0)
+	vessel.set_simulation_enabled(false)
+	var stored: Variant = JSON.parse_string(FileAccess.get_file_as_string(game.saves.store.path))
+	var decoded: Error = ExpeditionSchema.decode(stored.duplicate(true)).error if stored is Dictionary else ERR_INVALID_DATA
+	var saved: bool = stored is Dictionary and String(required) in stored.progress.research
+	var text: String = String(game.revision.ui.notifications.texts.get(String(required),""))
+	if requested!=OK or advanced!=OK or not saved or decoded!=OK or text!=String(LumenGardensData.record(required).text):
+		push_error("RELEASE_GARDENS_SITE_WIRING_FAIL scan requested=%s saved=%s decoded=%s" % [error_string(requested),saved,error_string(decoded)])
+		return false
+	print("RELEASE_GARDENS_SITE_WIRING_PASS")
 	return true
 
 

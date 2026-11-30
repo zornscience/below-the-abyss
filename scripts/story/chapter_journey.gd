@@ -54,6 +54,7 @@ var plain_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-hollow-
 var plain_debrief_enabled: bool = true
 var gardens_layout: LumenGardensLayout
 var gardens_lights: LumenGardensLights
+var gardens_site: LumenGardensSite
 ## The Resonance tier read on arrival in the gardens (brief decision C). It does not change during the visit.
 var gardens_tier: int = StoryState.Tier.NEUTRAL
 ## LG-1 is a foundation build: the gardens are hidden unless a facilitator launches with --lumen-gardens. LG-6 turns it on.
@@ -102,6 +103,9 @@ func setup(game: ShelfPrototype) -> void:
 	gardens_lights = LumenGardensLights.new()
 	gardens_layout.add_child(gardens_lights)
 	gardens_lights.setup(scene)
+	gardens_site = LumenGardensSite.new()
+	gardens_layout.add_child(gardens_site)
+	gardens_site.setup(scene,self)
 	vents_field = FurnaceVentsField.new()
 	vents_layout.add_child(vents_field)
 	vents_field.setup(scene)
@@ -252,10 +256,11 @@ static func gardens_arrival_text(tier: int) -> String:
 		StoryState.Tier.HOSTILE: return "Wick: Every light ahead of us is going out. The small lights are leaving. I think they know what this vessel has done."
 	return "Wick: The gardens are dim. The small lights are keeping their distance. They are watching us."
 func gardens_guidance() -> String:
-	return "◇ Foundation build · the gardens run east from the anchor · no objectives yet · no radio here · return to the anchor for Halcyon"
+	if gardens_site.is_required_done(): return "✓ Mara's air pocket found · the terrace and the seed drift are optional · return to the anchor when ready · no radio here"
+	return "◇ Follow the gardens east to the lit dome against the far wall and scan it · no radio contact with Halcyon"
 func offer_gardens() -> void:
 	if not gardens_entry_available(): return
-	_show("THE LUMEN GARDENS / DESCENT","Lantern-2 will be serviced and refitted with an 8,000 m pressure baseline, then lowered past the Warden's path to the gardens anchor at about 6,200 m. Radio contact with Halcyon will fail below the anchor. This is a foundation build: the gardens are open to explore and have no objectives yet. The gardens anchor returns you to Halcyon.","Descend",descend_gardens,&"BeginGardens")
+	_show("THE LUMEN GARDENS / DESCENT","Lantern-2 will be serviced and refitted with an 8,000 m pressure baseline, then lowered past the Warden's path to the gardens anchor at about 6,200 m. Radio contact with Halcyon will fail below the anchor. Something is lit against the far eastern wall. The gardens anchor returns you to Halcyon.","Descend",descend_gardens,&"BeginGardens")
 	(scene.revision.ui.find_child("StoryBack",true,false) as Button).text = "Stay at Halcyon"
 func descend_gardens() -> void:
 	if not gardens_entry_available(): return
@@ -325,6 +330,7 @@ func log_text() -> String:
 	for entry: NarrativeEntry in caves_site.entries(): parts.append(entry.title+"\n"+entry.text)
 	for entry: NarrativeEntry in vents_site.entries(): parts.append(entry.title+"\n"+entry.text)
 	for entry: NarrativeEntry in plain_site.entries(): parts.append(entry.title+"\n"+entry.text)
+	for entry: NarrativeEntry in gardens_site.entries(): parts.append(entry.title+"\n"+entry.text)
 	return "\n\n".join(parts)
 func refresh_caves_guide() -> void:
 	caves_guide.set_enabled(caves() and DrownedCavesGuide.available(scene.story))
@@ -398,7 +404,7 @@ func resume_expedition() -> void:
 func _arrival_notice(phase: String) -> void:
 	if phase=="gardens":
 		scene.revision.ui.notifications.enqueue("gardens-tier",gardens_arrival_text(gardens_tier),"Wick")
-		scene.revision.ui.notifications.enqueue("gardens-arrival","Lantern-2 is at the gardens anchor, deeper than any human vessel has been. The water is warmer than it should be. There is no radio contact with Halcyon. This build has no objectives here yet. The anchor returns to Halcyon.","Wick")
+		scene.revision.ui.notifications.enqueue("gardens-arrival","Lantern-2 is at the gardens anchor, deeper than any human vessel has been. The water is warmer than it should be. There is no radio contact with Halcyon. There is a light against the far wall to the east. The anchor returns to Halcyon.","Wick")
 		return
 	if phase=="plain":
 		scene.revision.ui.notifications.enqueue("plain-radio-lost","Wick: Okafor's last transmission broke up at the anchor: \"...hear you, Lantern-2, we're losing the...\" Nothing since. From here it is just us.","Wick")
@@ -450,6 +456,7 @@ func prepare(value: Dictionary) -> void:
 		gardens_tier = scene.story.tier()
 		gardens_lights.configure(gardens_tier)
 	gardens_lights.set_enabled(gardens())
+	gardens_site.set_enabled(gardens())
 	# Radio silence from Zone 5 on (gardens brief decision G): hold Halcyon voices; deliver what was held at the dock.
 	if plain() or gardens(): scene.revision.ui.notifications.hold = func(source: String) -> bool: return source not in PLAIN_VOICES
 	elif scene.revision.ui.notifications.hold.is_valid(): scene.revision.ui.notifications.release_held()
@@ -519,7 +526,7 @@ func prepare(value: Dictionary) -> void:
 		scene.narrative.debrief_ready_provider = func() -> bool: return false
 		scene.narrative.guidance_provider = plain_guidance
 	elif gardens():
-		(scene.route_menu.get_node("%Brief") as Label).text = "The Lumen Gardens (foundation build): the gardens are open to explore and have no objectives yet. There is no radio contact with Halcyon here. Return through the gardens anchor for Halcyon."
+		(scene.route_menu.get_node("%Brief") as Label).text = "The Lumen Gardens: follow the gardens east to the lit dome against the far wall and scan it. There is no radio contact with Halcyon here. Return through the gardens anchor for Halcyon."
 		(scene.hud.identity_container().get_node("Vessel") as Label).text = "LANTERN-2"
 		scene.region.spawn.position = LumenGardensLayout.SPAWN
 		scene.region.camera_bounds = LumenGardensLayout.CAMERA
@@ -599,6 +606,7 @@ func entries() -> Array[NarrativeEntry]:
 	result.append_array(caves_site.entries())
 	result.append_array(vents_site.entries())
 	result.append_array(plain_site.entries())
+	result.append_array(gardens_site.entries())
 	return result
 
 func settle_camera() -> void:

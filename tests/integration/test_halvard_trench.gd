@@ -134,14 +134,19 @@ func test_descent_is_refused_from_the_field_and_without_a_full_restock() -> void
 	assert_eq(game.saves.transfer_chapter("trench",false),ERR_UNAVAILABLE,"arrival is fully supplied")
 	assert_eq(game.saves.transfer_chapter("gardens",true),OK)
 	assert_eq(game.saves.transfer_chapter("trench",true),ERR_UNAVAILABLE,"only from Halcyon")
-func test_the_dock_hides_the_descent_unless_the_foundation_flag_is_set() -> void:
+# Rewritten on purpose in HT-6: the trench is on by default; --no-halvard-trench hides it.
+func test_the_dock_offers_the_descent_by_default_and_the_facilitator_flag_hides_it() -> void:
 	await _finish_gardens()
-	assert_false(game.journey.trench_entry_available(),"hidden in a normal launch until HT-6")
+	assert_false(OS.get_cmdline_user_args().has("--no-halvard-trench"))
+	assert_true(game.journey.trench_entry_available(),"on in a normal launch")
 	game.revision.ui.show_dock()
-	assert_null(game.revision.ui.find_child("TrenchDescent",true,false))
-	game.journey.trench_entry_enabled = true
+	var button: Button = game.revision.ui.find_child("TrenchDescent",true,false) as Button
+	assert_not_null(button)
+	assert_eq(button.text,"Descend to the Halvard Trench","no longer marked in development")
+	game.journey.trench_entry_enabled = false
 	game.revision.ui.show_dock()
-	assert_not_null(game.revision.ui.find_child("TrenchDescent",true,false),"--halvard-trench offers it")
+	await get_tree().process_frame  # the rebuilt dock frees its old buttons at the end of the frame
+	assert_null(game.revision.ui.find_child("TrenchDescent",true,false),"--no-halvard-trench hides it")
 # ---------------------------------------------------------------- phase and save
 func test_descent_commits_a_valid_trench_checkpoint_pressure_fit_and_region() -> void:
 	await _finish_gardens()

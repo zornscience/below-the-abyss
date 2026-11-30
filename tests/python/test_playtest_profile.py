@@ -191,3 +191,75 @@ class GardensProfileTests(unittest.TestCase):
             p.validate_profile(save, 'collect', 'release', dict(DEEP, drill='defend', warden='drive-off'), 'hostile')
         p.validate_profile(gardens_save(resonance=55), 'collect', 'release', DEEP, 'listener')
 
+
+
+def trench_save(hull='zone6-hull-graft', warden='zone5-warden-answer', resonance=70):
+    save = gardens_save(warden=warden, resonance=resonance)
+    save['story']['decisions'].append(hull)
+    save['progress']['research'].append('gardens-mara-air-pocket')
+    return save
+
+
+TRENCH = dict(DEEP, hull='graft')
+
+
+class TrenchProfileTests(unittest.TestCase):
+    """HT-6: the trench-ready target and brief decision C."""
+
+    def test_hull_ids_match_the_game(self):
+        deltas = p.choice_deltas()
+        for decision in p.HULL.values():
+            self.assertIn(decision, deltas)
+
+    def test_the_stand_rule_is_decision_c(self):
+        self.assertEqual(p.stand('answer', 'listener'), 'allied')
+        self.assertEqual(p.stand('answer', 'neutral'), 'aside')
+        self.assertEqual(p.stand('answer', 'hostile'), 'hunted')
+        self.assertEqual(p.stand('drive-off', 'listener'), 'hunted')
+        self.assertEqual(p.stand('drive-off', 'neutral'), 'hunted')
+
+    def test_hulls_follow_the_gardens_tier_rule(self):
+        self.assertTrue(p.hull_allowed('graft', 'neutral'))
+        self.assertTrue(p.hull_allowed('tethys', 'listener'))
+        self.assertFalse(p.hull_allowed('graft', 'hostile'))
+        self.assertFalse(p.hull_allowed('forced', 'neutral'))
+        self.assertTrue(p.hull_allowed('forced', 'hostile'))
+        self.assertEqual(p.default_hull('hostile'), 'forced')
+        self.assertEqual(p.default_hull('listener'), 'graft')
+
+    def test_every_stand_is_reachable_from_every_zone_one_and_two_history_by_the_real_deltas(self):
+        deltas = p.choice_deltas()
+        for bloom in p.BLOOM:
+            for sentinel in p.SENTINEL:
+                for wanted in p.STANDS:
+                    deep = p.choose_trench(bloom, sentinel, wanted, deltas=deltas)
+                    gardens = {key: deep[key] for key in ('crystal', 'drill', 'warden')}
+                    self.assertTrue(p.hull_allowed(deep['hull'], p.tier(p.predict(bloom, sentinel, gardens, deltas))))
+                    self.assertEqual(p.trench_stand(bloom, sentinel, deep, deltas), wanted, (bloom, sentinel, deep))
+
+    def test_explicit_choices_are_kept_and_impossible_stands_refused(self):
+        self.assertEqual(p.choose_trench('collect', 'release', 'aside', {'hull': 'tethys'})['hull'], 'tethys')
+        with self.assertRaisesRegex(ValueError, 'no Zone 3 to 6 choices give the allied stand'):
+            p.choose_trench('collect', 'release', 'allied', {'warden': 'drive-off'})
+
+    def test_a_trench_dock_checkpoint_is_accepted_and_a_missing_air_pocket_or_hull_rejected(self):
+        p.validate_profile(trench_save(), 'collect', 'release', TRENCH, None, 'allied')
+        save = trench_save()
+        save['progress']['research'].remove('gardens-mara-air-pocket')
+        with self.assertRaisesRegex(ValueError, 'gardens-mara-air-pocket'):
+            p.validate_profile(save, 'collect', 'release', TRENCH)
+        with self.assertRaisesRegex(ValueError, 'zone6-hull-tethys'):
+            p.validate_profile(trench_save(), 'collect', 'release', dict(TRENCH, hull='tethys'))
+
+    def test_a_built_save_with_another_stand_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'allied stand was requested'):
+            p.validate_profile(trench_save(resonance=10), 'collect', 'release', TRENCH, None, 'allied')
+
+    def test_the_manifest_reports_the_hull_and_the_stand_and_the_output_names_the_hull(self):
+        details = p.manifest(trench_save(), 'collect', 'release', 'abc', TRENCH)
+        self.assertEqual(details['target'], 'trench')
+        self.assertEqual(details['hull'], 'graft')
+        self.assertEqual(details['stand'], 'allied')
+        self.assertIn('not played', details['zone_6'])
+        self.assertTrue(str(p.default_out('collect', 'release', TRENCH)).endswith('-graft'))
+        self.assertEqual(p.manifest(gardens_save(), 'collect', 'release', 'abc', DEEP)['target'], 'gardens')

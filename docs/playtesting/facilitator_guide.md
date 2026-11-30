@@ -61,8 +61,15 @@ also unplaytested). To stop a session at the plain, add:
 ./below-the-abyss.x86_64 -- --no-lumen-gardens
 ```
 
-The switches can be combined to stop at any earlier chapter. The gardens debrief's last line mentions a region that is
-not playable (the Halvard Trench and Ith); record any confusion about that.
+Installing a hull in the gardens then makes the dock offer the Halvard Trench (Zone 7, also unplaytested). To stop a
+session at the gardens, add:
+
+```sh
+./below-the-abyss.x86_64 -- --no-halvard-trench
+```
+
+The switches can be combined to stop at any earlier chapter. The trench debrief's last line mentions a region that is
+not playable (the Cradle); record any confusion about that.
 
 The gardens open differently by Resonance tier (Listener, Neutral, Hostile). To start a participant at the gardens
 dock with a chosen tier, build a gardens-ready profile (the Zones 3 to 5 part is advanced through the game's own code,
@@ -80,13 +87,22 @@ refuses a combination that cannot reach the tier, and fails the build if the sav
 after observing the bloom and releasing the sentinel (+30) no Zone 3 to 5 choices reach Hostile, and after collecting
 the bloom and capturing the sentinel (-30) none reach Listener.
 
-The Halvard Trench (Zone 7) is being built. Until HT-6 it is **in development** and hidden in a normal launch. A facilitator can open it after the Zone 6 hull decision with:
+Who stands with the participant in the trench depends on the Zone 5 Warden choice and the tier on arrival: **Allied**
+(Warden answered and Listener), **Hunted** (Warden driven off, or Hostile), otherwise **Aside**. To start a participant
+at the trench dock with a chosen stand, build a trench-ready profile (Zones 3 to 6 are advanced through the game's own
+code, not played with input; Mara's pages and the Neutral light answer are skipped; `PROFILE.json` records the tier,
+the hull and the stand):
 
 ```sh
-./below-the-abyss.x86_64 -- --halvard-trench
+python3 tools/build_playtest_profile.py --target trench --stand allied
+python3 tools/build_playtest_profile.py --target trench --stand aside
+python3 tools/build_playtest_profile.py --target trench --stand hunted
 ```
 
-Do not use this switch for an ordinary session.
+`--hull graft|tethys|forced` picks the hull (the Tethys hulls carry the beacon, so the drones wait at the anchor);
+the build refuses a hull the gardens would not offer at that tier. Every stand is reachable from every Zone 1 and 2
+history, but after collecting the bloom and capturing the sentinel, Allied is reached only at exactly +40, the edge of
+Listener.
 
 ## Consistent observation
 

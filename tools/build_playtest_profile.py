@@ -6,12 +6,16 @@ requested choices, last checkpoint at the dock with "Descend to the Lumen Garden
 set the Resonance tier the gardens read. Use --tier listener|neutral|hostile for a preset that lands in
 that tier (tests/python checks each preset against the choice deltas in resources/story); PROFILE.json
 records the tier the build actually produced.
+Trench-ready (--target trench, HT-6): also the Lumen Gardens, with Mara's air pocket recorded and a hull installed,
+last checkpoint at the dock with "Descend to the Halvard Trench" offered. Use --stand allied|aside|hunted for Zone 3 to
+6 choices that give that stand in the trench (brief decision C); --hull picks the hull (default: the graft, or the
+forced Tethys hull at Hostile, where the graft is not offered). PROFILE.json records the tier and the stand.
 
 The profile is played, not written by hand. Step 1 runs the CI whole-chapter route
 (tests/fixtures/drive_twilight_expedition.gd) with real controller input. Step 2 continues
 from its Twilight checkpoint on the game's default save paths and returns to Halcyon at the
 tether (tests/fixtures/finish_playtest_profile.gd). The result is the save the real game wrote.
-For --target gardens, step 3 (tests/fixtures/advance_playtest_profile.gd) continues through Zones 3 to 5
+For --target gardens and trench, step 3 (tests/fixtures/advance_playtest_profile.gd) continues through Zones 3 to 5
 through the game's own code paths (transfers, the real scanner, story choices through the real save
 gate), NOT with simulated controller input: no input driver exists for those zones. PROFILE.json says so.
 
@@ -48,7 +52,9 @@ SENTINEL = {"release": "zone2-sentinel-release", "capture": "zone2-sentinel-capt
 CRYSTAL = {"leave": "zone3-crystal-leave", "take": "zone3-crystal-take", "none": None}
 DRILL = {"sabotage": "zone4-drill-sabotage", "defend": "zone4-drill-defend"}
 WARDEN = {"answer": "zone5-warden-answer", "drive-off": "zone5-warden-drive-off"}
-TARGETS = ("caves", "gardens")
+HULL = {"graft": "zone6-hull-graft", "tethys": "zone6-hull-tethys", "forced": "zone6-hull-tethys-forced"}
+TARGETS = ("caves", "gardens", "trench")
+STANDS = ("allied", "aside", "hunted")
 # Preferred choices for --tier with the default bloom (collect, -15) and sentinel (release, +15). They are used when
 # they land in the requested tier for the requested bloom and sentinel; otherwise choose_deep() searches every Zone 3
 # to 5 combination for the one deepest inside the tier (Codex on #92: a non-default bloom moved the presets by 30).
@@ -65,6 +71,8 @@ def default_out(bloom: str, sentinel: str, deep: dict | None = None) -> Path:
     name = f"{bloom}-{sentinel}"
     if deep:
         name += f"-{deep['crystal']}-{deep['drill']}-{deep['warden']}"
+        if deep.get("hull"):
+            name += f"-{deep['hull']}"
     return ROOT / "build/playtest-profiles" / name
 
 
@@ -130,7 +138,59 @@ def choose_deep(bloom: str, sentinel: str, wanted: str, fixed: dict | None = Non
 def deep_decisions(deep: dict | None) -> list[str]:
     if not deep:
         return []
-    return [d for d in (CRYSTAL[deep["crystal"]], DRILL[deep["drill"]], WARDEN[deep["warden"]]) if d]
+    found = [d for d in (CRYSTAL[deep["crystal"]], DRILL[deep["drill"]], WARDEN[deep["warden"]]) if d]
+    if deep.get("hull"):
+        found.append(HULL[deep["hull"]])
+    return found
+
+
+def hull_allowed(hull: str, gardens_tier: str) -> bool:
+    """LumenGardensHull.allowed(): the graft and the Tethys hull below Hostile, the forced install only at Hostile."""
+    return (gardens_tier == "hostile") == (hull == "forced")
+
+
+def default_hull(gardens_tier: str) -> str:
+    return "forced" if gardens_tier == "hostile" else "graft"
+
+
+def stand(warden: str, trench_tier: str) -> str:
+    """HalvardTrenchStand.allegiance() (brief decision C), from the Warden choice and the tier read on arrival."""
+    if warden == "answer" and trench_tier == "listener":
+        return "allied"
+    if warden == "drive-off" or trench_tier == "hostile":
+        return "hunted"
+    return "aside"
+
+
+def trench_stand(bloom: str, sentinel: str, deep: dict, deltas: dict[str, int] | None = None) -> str:
+    return stand(deep["warden"], tier(predict(bloom, sentinel, deep, deltas)))
+
+
+def choose_trench(bloom: str, sentinel: str, wanted: str, fixed: dict | None = None,
+                  deltas: dict[str, int] | None = None) -> dict:
+    """Zone 3 to 6 choices that give the wanted stand in the trench. Explicit choices in `fixed` are kept; the hull must
+    be one the gardens offer at the tier held there. Prefers the graft, then the combination deepest inside the trench
+    tier. Raises ValueError when no combination gives the stand."""
+    deltas = deltas if deltas is not None else choice_deltas()
+    fixed = {key: value for key, value in (fixed or {}).items() if value}
+    best: tuple[tuple[int, int], dict] | None = None
+    for crystal, drill, warden, hull in itertools.product(sorted(CRYSTAL), sorted(DRILL), sorted(WARDEN), sorted(HULL)):
+        deep = {"crystal": crystal, "drill": drill, "warden": warden, "hull": hull}
+        if any(deep[key] != value for key, value in fixed.items()):
+            continue
+        gardens = {key: deep[key] for key in ("crystal", "drill", "warden")}
+        if not hull_allowed(hull, tier(predict(bloom, sentinel, gardens, deltas))):
+            continue
+        resonance = predict(bloom, sentinel, deep, deltas)
+        if stand(warden, tier(resonance)) != wanted:
+            continue
+        score = (1 if hull == "graft" else 0, margin(resonance, tier(resonance)))
+        if best is None or score > best[0]:
+            best = (score, deep)
+    if best is None:
+        raise ValueError(f"no Zone 3 to 6 choices give the {wanted} stand after bloom={bloom}, sentinel={sentinel}"
+                         + (f" with {fixed}" if fixed else ""))
+    return best[1]
 
 
 def xdg(base: Path) -> dict:
@@ -140,7 +200,8 @@ def xdg(base: Path) -> dict:
     return env
 
 
-def validate_profile(save: dict, bloom: str, sentinel: str, deep: dict | None = None, want_tier: str | None = None) -> None:
+def validate_profile(save: dict, bloom: str, sentinel: str, deep: dict | None = None, want_tier: str | None = None,
+                     want_stand: str | None = None) -> None:
     """Raise ValueError unless the save is a dock checkpoint holding the requested choices (and tier, if asked)."""
     if save.get("schema_version") != SCHEMA_VERSION or len(save) != SCHEMA_FIELDS:
         raise ValueError(f"expected schema {SCHEMA_VERSION} with {SCHEMA_FIELDS} fields, got "
@@ -159,6 +220,8 @@ def validate_profile(save: dict, bloom: str, sentinel: str, deep: dict | None = 
         for record in ("caves-mara-log-one", "vents-drone-data-core", "plain-mara-final-log"):
             if record not in research:
                 raise ValueError(f"gardens-ready profile is missing {record}: {research}")
+        if deep.get("hull") and "gardens-mara-air-pocket" not in research:
+            raise ValueError(f"trench-ready profile is missing gardens-mara-air-pocket: {research}")
         crystals = {d for d in CRYSTAL.values() if d} & set(decisions)
         if deep["crystal"] == "none" and crystals:
             raise ValueError(f"no crystal decision was requested, found {sorted(crystals)}")
@@ -166,6 +229,11 @@ def validate_profile(save: dict, bloom: str, sentinel: str, deep: dict | None = 
         resonance = int(save.get("story", {}).get("resonance", 0))
         if tier(resonance) != want_tier:
             raise ValueError(f"the {want_tier} tier was requested but the save holds {resonance} ({tier(resonance)})")
+    if want_stand:
+        resonance = int(save.get("story", {}).get("resonance", 0))
+        warden = "drive-off" if WARDEN["drive-off"] in decisions else "answer"
+        if stand(warden, tier(resonance)) != want_stand:
+            raise ValueError(f"the {want_stand} stand was requested but the save gives {stand(warden, tier(resonance))}")
 
 
 def manifest(save: dict, bloom: str, sentinel: str, commit: str, deep: dict | None = None) -> dict:
@@ -182,10 +250,14 @@ def manifest(save: dict, bloom: str, sentinel: str, commit: str, deep: dict | No
     }
     if deep:
         resonance = int(save.get("story", {}).get("resonance", 0))
-        details.update(target="gardens", crystal=deep["crystal"], drill=deep["drill"], warden=deep["warden"],
-                       resonance=resonance, tier=tier(resonance),
+        details.update(target="trench" if deep.get("hull") else "gardens", crystal=deep["crystal"], drill=deep["drill"],
+                       warden=deep["warden"], resonance=resonance, tier=tier(resonance),
                        zones_3_to_5="advanced through the game's own code paths (transfers, real scanner, "
                                     "story choices through the save gate), not simulated controller input")
+        if deep.get("hull"):
+            details.update(hull=deep["hull"], stand=stand(deep["warden"], tier(resonance)),
+                           zone_6="advanced the same way: Mara's air pocket recorded and the hull installed through the "
+                                  "save gate; Mara's pages and the Neutral light answer are not played")
     return details
 
 
@@ -217,7 +289,8 @@ def commit() -> str:
     return head.stdout.strip() + ("-dirty" if dirty.stdout.strip() else "")
 
 
-def build(bloom: str, sentinel: str, out: Path, deep: dict | None = None, wanted: str | None = None) -> dict:
+def build(bloom: str, sentinel: str, out: Path, deep: dict | None = None, wanted: str | None = None,
+          wanted_stand: str | None = None) -> dict:
     if out.exists() and any(out.iterdir()):
         raise RuntimeError(f"{out} is not empty. Choose another --out or remove it first.")
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -239,8 +312,8 @@ def build(bloom: str, sentinel: str, out: Path, deep: dict | None = None, wanted
         run("profile-advance", ["--fixed-fps", "60", "--script",
                                 "res://tests/fixtures/advance_playtest_profile.gd", "--quit-after", "36000",
                                 "--", f"--crystal={deep['crystal']}", f"--drill={deep['drill']}",
-                                f"--warden={deep['warden']}"],
-            xdg(out), "PLAYTEST_PROFILE_GARDENS_PASS", timeout=300)
+                                f"--warden={deep['warden']}"] + ([f"--hull={deep['hull']}"] if deep.get("hull") else []),
+            xdg(out), "PLAYTEST_PROFILE_TRENCH_PASS" if deep.get("hull") else "PLAYTEST_PROFILE_GARDENS_PASS", timeout=300)
     # Keep only what a release build reads for the campaign. Settings stay at first-run defaults.
     user = out / "data" / USER_DIR
     (user / "settings.json").unlink(missing_ok=True)
@@ -249,16 +322,18 @@ def build(bloom: str, sentinel: str, out: Path, deep: dict | None = None, wanted
         shutil.rmtree(out / folder, ignore_errors=True)
         (out / folder).mkdir()
     save = json.loads((out / "data" / SAVE).read_text(encoding="utf-8"))
-    validate_profile(save, bloom, sentinel, deep, wanted)
+    validate_profile(save, bloom, sentinel, deep, wanted, wanted_stand)
     # A fresh launch on a throwaway copy, as a facilitator would check it. The template is untouched.
     with tempfile.TemporaryDirectory(prefix="bta-profile-check-") as scratch:
         copy = Path(scratch) / "copy"
         shutil.copytree(out, copy)
         fixture = "advance_playtest_profile.gd" if deep else "finish_playtest_profile.gd"
         token = "PLAYTEST_PROFILE_GARDENS_CHECK_PASS" if deep else "PLAYTEST_PROFILE_CHECK_PASS"
+        if deep and deep.get("hull"):
+            token = "PLAYTEST_PROFILE_TRENCH_CHECK_PASS"
         run("profile-check", ["--fixed-fps", "60", "--script",
                               f"res://tests/fixtures/{fixture}", "--quit-after",
-                              "36000", "--", "--check"],
+                              "36000", "--", "--check"] + (["--hull=" + deep["hull"]] if deep and deep.get("hull") else []),
             xdg(copy), token, timeout=300)
     details = manifest(save, bloom, sentinel, commit(), deep)
     (out / "PROFILE.json").write_text(json.dumps(details, indent=2) + "\n", encoding="utf-8")
@@ -271,17 +346,40 @@ def main() -> None:
     parser.add_argument("--sentinel", choices=sorted(SENTINEL), default="release",
                         help="the lost outcome is not supported by the scripted route")
     parser.add_argument("--target", choices=TARGETS, default="caves",
-                        help="caves (default) or gardens: also play Zones 3 to 5 with the choices below")
+                        help="caves (default); gardens: also play Zones 3 to 5; trench: also Zone 6")
     parser.add_argument("--tier", choices=sorted(TIER_PRESETS),
                         help="--target gardens: preset Zone 3 to 5 choices that land in this tier")
-    parser.add_argument("--crystal", choices=sorted(CRYSTAL), help="--target gardens; overrides --tier")
-    parser.add_argument("--drill", choices=sorted(DRILL), help="--target gardens; overrides --tier")
-    parser.add_argument("--warden", choices=sorted(WARDEN), help="--target gardens; overrides --tier")
+    parser.add_argument("--stand", choices=STANDS,
+                        help="--target trench: Zone 3 to 6 choices that give this stand in the trench")
+    parser.add_argument("--crystal", choices=sorted(CRYSTAL), help="--target gardens or trench; overrides --tier")
+    parser.add_argument("--drill", choices=sorted(DRILL), help="--target gardens or trench; overrides --tier")
+    parser.add_argument("--warden", choices=sorted(WARDEN), help="--target gardens or trench; overrides --tier")
+    parser.add_argument("--hull", choices=sorted(HULL), help="--target trench; default: the graft, or forced at Hostile")
     parser.add_argument("--out", type=Path, help="default: build/playtest-profiles/<bloom>-<sentinel>[-<crystal>-<drill>-<warden>]")
     args = parser.parse_args()
     deep = None
     fixed = {key: getattr(args, key) for key in ("crystal", "drill", "warden")}
-    if args.target == "gardens":
+    if args.target != "trench" and (args.stand or args.hull):
+        parser.error("--stand and --hull need --target trench")
+    if args.target == "trench" and args.tier:
+        parser.error("--target trench takes --stand, not --tier")
+    if args.target == "trench":
+        try:
+            if args.stand:
+                deep = choose_trench(args.bloom, args.sentinel, args.stand, dict(fixed, hull=args.hull))
+            else:
+                deep = dict(TIER_PRESETS["listener"], **{key: value for key, value in fixed.items() if value})
+                gardens = tier(predict(args.bloom, args.sentinel, deep))
+                deep["hull"] = args.hull or default_hull(gardens)
+                if not hull_allowed(deep["hull"], gardens):
+                    raise ValueError(f"the gardens do not offer the {deep['hull']} hull at the {gardens} tier")
+        except ValueError as error:
+            print(f"FAIL: {error}", file=sys.stderr)
+            raise SystemExit(1)
+        expected = predict(args.bloom, args.sentinel, deep)
+        print(f"Zone 3 to 6 choices: {deep} (expected Resonance {expected}, {tier(expected)}, "
+              f"stand {stand(deep['warden'], tier(expected))})", flush=True)
+    elif args.target == "gardens":
         try:
             if args.tier:
                 deep = choose_deep(args.bloom, args.sentinel, args.tier, fixed)
@@ -295,14 +393,15 @@ def main() -> None:
     out = (args.out or default_out(args.bloom, args.sentinel, deep)).resolve()
     created = not out.exists()
     try:
-        details = build(args.bloom, args.sentinel, out, deep, args.tier)
+        details = build(args.bloom, args.sentinel, out, deep, args.tier, args.stand)
     except (OSError, RuntimeError, ValueError, KeyError) as error:
         if created:
             shutil.rmtree(out, ignore_errors=True)
         print(f"FAIL: {error}", file=sys.stderr)
         raise SystemExit(1)
     print(json.dumps(details, indent=2))
-    print(f"PASS: {args.target}-ready profile at {out}" + (f" (tier {details['tier']})" if deep else ""))
+    print(f"PASS: {args.target}-ready profile at {out}" + (f" (tier {details['tier']})" if deep else "")
+          + (f" (stand {details['stand']})" if deep and deep.get("hull") else ""))
 
 
 if __name__ == "__main__":

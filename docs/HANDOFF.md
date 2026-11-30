@@ -25,7 +25,7 @@ Everything here is checked against the repo or marked as unverified.
   (Twilight sonar/discovery wiring). `tools/lint_release_safety.py` enforces it.
 - **Debug-only tests prove nothing about release builds.** Every new wiring needs a `ReleaseSmoke` check
   (`scripts/playtesting/release_smoke.gd`, playtest export only) AND a negative `--break-*-wiring`
-  case that must fail. CI runs all of them (49 negatives as of HT-5).
+  case that must fail. CI runs all of them (50 negatives as of HT-6).
 - **Do not weaken assertions or raise timeouts to pass.** If a behaviour changes on purpose, say so in
   the commit (see the radio id test change).
 - **Wait for the PR's own CI to be green before merging.** PR #43 merged 30 s after a failed run.
@@ -154,7 +154,16 @@ builder (`lg-6`). The chapter is built end to end and **no human has played it**
 made by Claude under delegation, 2026-11-30), again past the recommended play-first checkpoint at the designer's
 request. Allegiance ("who stands with you") is derived from the Zone 5 Warden choice and the tier (**decision C is
 invented**: the Bible names only the two ends); Zone 7 adds no Resonance choice (**decision E**); Wardens that hunt
-the vessel are avoid-only hazards, because new combat is still forbidden. Nothing is built yet.
+the vessel are avoid-only hazards, because new combat is still forbidden. **HT-1** adds phase `trench`, an 11,000 m fit
+and a vertical graybox shaft entered after the hull decision. **HT-2** adds the darkest sonar profile, cold rates and
+Wick's pressure lines. **HT-3** adds Ith on the walls (lit by tier) and the Cradle's entrance (required) with two
+optional records. **HT-4** adds the Tethys drones in two bounded sections (waiting at the anchor with the beacon,
+following from 9,000 m without it) and Crane's deep sub, whose hydrophone voice gets through the silence and whose
+parked sub is an optional record. **HT-5** adds the stand: Allied (a Vael line holds the lower drone away), Aside, or
+Hunted (two avoid-only Wardens around Ith, the drones holding station as an escort). **HT-6** closes the chapter: a
+derived trench debrief with a Zone 8 teaser, the descent **on by default** (`-- --no-halvard-trench` hides it), and
+`--target trench --stand allied|aside|hunted` in the profile builder. The chapter is built end to end and **no human
+has played it**, nor Zones 3 to 6.
 
 **Fixed hazard (2026-11-27, PR #69).** A release export segfaulted when a scene change landed in the same
 frame as deferred UI callbacks (tutorial layout, accessibility reflow, story-read reset, recovery

@@ -85,7 +85,10 @@ func _preferences() -> void:
 	var accessibility: Dictionary = scene.settings.snapshot().accessibility
 	_static = bool(accessibility.get("reduced_motion",false))
 	_contrast = bool(accessibility.get("high_contrast",false))
-	if _static and crane_t>=0.0: crane_t = 1.0
+	# Reduced motion switched on mid-descent parks her at once, with the same line as an ordinary arrival (Codex on #98).
+	if _static and crane_t>=0.0 and not crane_parked():
+		crane_t = 1.0
+		scene.revision.ui.notifications.enqueue("trench-crane-parked",LINE_PARKED,"Wick")
 	queue_redraw()
 # ---------------------------------------------------------------- placeholder art
 func _draw() -> void:

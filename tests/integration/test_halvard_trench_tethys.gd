@@ -223,6 +223,20 @@ func test_reduced_motion_parks_crane_at_once() -> void:
 	assert_true(_tethys().crane_parked(),"no slow descent to watch")
 	assert_true(_delivered("trench-crane"))
 	assert_true(_delivered("trench-crane-parked"))
+## Codex on #98: switching reduced motion on while she descends parked her without Wick's line.
+func test_reduced_motion_switched_on_mid_descent_parks_crane_with_wick_s_line() -> void:
+	await _trench()
+	_to_depth(HalvardTrenchTethys.CRANE_DEPTH+20.0)
+	_tethys().step(0.1)
+	_tethys().step(HalvardTrenchTethys.CRANE_SECONDS*0.3)
+	assert_false(_tethys().crane_parked())
+	assert_false(_delivered("trench-crane-parked"))
+	var accessibility: Dictionary = game.settings.snapshot().accessibility
+	accessibility.reduced_motion = true
+	assert_eq(game.settings.set_accessibility(accessibility),OK)
+	assert_true(_tethys().crane_parked())
+	assert_eq(game.revision.ui.notifications.texts.get("trench-crane-parked"),HalvardTrenchTethys.LINE_PARKED,"Wick says she has arrived")
+	assert_eq(await _scan(HalvardTrenchData.CRANE_SUB),OK,"and her sub can be recorded")
 func test_crane_s_sub_is_an_optional_record_only_once_she_has_parked() -> void:
 	await _trench()
 	assert_ne(await _scan(HalvardTrenchData.CRANE_SUB),OK,"nothing to record before she arrives")

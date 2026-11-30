@@ -136,7 +136,13 @@ the dock), Lantern-1 with Mara's final log (required) and two outposts that flic
 marks (+15) or drive it off (-15, no pulse); a distrusted vessel gets no hint and a wait after a wrong answer
 (`docs/testing/hp-4/README.md`). **HP-5** closes the chapter: a derived plain debrief with the radio
 restored and a Zone 6 teaser, and the descent **on by default** (`-- --no-hollow-plain` hides it). The chapter is
-built end to end and **no human has played it** (`docs/testing/hp-5/README.md`).
+built end to end and **no human has played it** (`docs/testing/hp-5/README.md`). HP-5 also carries the fix for Codex's
+HP-4 finding: the Warden's wait clears on Continue, which restarts the sonar clock.
+
+**Lumen Gardens (Zone 6).** Planned in `docs/design/lumen-gardens-brief.md` as LG-1 to LG-6 (decisions made by
+Claude under delegation, 2026-11-30). It goes past the recommended checkpoint (play Zones 3 to 5 first) at the
+designer's request. The zone reads the saved Resonance tier on arrival. **Decision D invents the Neutral rule**,
+which the Bible leaves open: the graft is offered after one answered light signal. Nothing is built yet.
 
 **Fixed hazard (2026-11-27, PR #69).** A release export segfaulted when a scene change landed in the same
 frame as deferred UI callbacks (tutorial layout, accessibility reflow, story-read reset, recovery

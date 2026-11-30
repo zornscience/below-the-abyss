@@ -45,7 +45,7 @@ $GODOT_BIN --headless --path . --editor --import --quit   # REQUIRED after switc
 python3 tools/lint_release_safety.py
 python3 -m unittest discover -s tests/python
 python3 tools/validate_godot.py         # import, parser, startup (~300+ scripts)
-python3 tools/run_tests.py              # full GUT suite, ~10 min; do not run two Godot jobs at once
+python3 tools/run_tests.py              # full GUT suite in 2 bounded shards (900 s each), ~16 min; one Godot job at a time
 python3 tools/verify_*.py               # scripted input routes (see CI workflow for the list)
 python3 tools/install_export_templates.py   # ~1.2 GB, once
 python3 tools/build_playtest.py             # real Linux + Windows export (--allow-dirty for local edits)

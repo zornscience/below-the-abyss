@@ -143,7 +143,8 @@ func test_mara_waits_for_the_air_pocket_and_her_account_writes_nothing() -> void
 	var before: String = FileAccess.get_file_as_string(game.saves.store.path)
 	var pages: PackedStringArray = await _read_account()
 	assert_eq(FileAccess.get_file_as_string(game.saves.store.path),before,"derived, never saved")
-	assert_false(game.revision.ui.radio_page.visible,"the last page returns to piloting")
+	# Rewritten on purpose in LG-5: while the hull choice is open, the last page leads into it instead of closing.
+	assert_not_null(game.revision.ui.find_child("AcceptGraft",true,false),"the last page leads into the hull choice")
 	assert_string_contains(pages[0],"Deep Heart")
 	assert_string_contains(pages[1],"Tethys")
 	assert_string_contains(pages[2],"distress song")
@@ -213,3 +214,18 @@ func test_sethi_is_not_contacted_from_the_anchor_and_first_contact_is_once_per_v
 	assert_eq(game.saves.continue_expedition(),OK)
 	assert_false(game.journey.gardens_vael.contacted,"a new arrival is a new first contact")
 	await wait_physics_frames(1)
+## Codex on #90: the radio ignores an id it has ever delivered, so Wick's first-contact line was never spoken again.
+func test_wick_names_first_contact_again_on_a_new_visit() -> void:
+	await _neutral()
+	var vael: LumenGardensVael = game.journey.gardens_vael
+	var radio: RadioNotifications = game.revision.ui.notifications
+	_at_dome()
+	vael.step(0.1)
+	assert_true(radio.contains_message("gardens-sethi"))
+	radio.remove_message("gardens-sethi")  # read
+	assert_eq(game.saves.continue_expedition(),OK)  # a new arrival: prepare() configures the visit
+	_at_dome()
+	game.journey.gardens_vael.step(0.1)
+	assert_true(radio.contains_message("gardens-sethi"),"spoken again on the new visit")
+	await wait_physics_frames(1)
+

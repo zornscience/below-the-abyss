@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ChoiceData" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/story/choice_data.gd" id="1"]
+[resource]
+script = ExtResource("1")
+stable_id = &"zone6-hull-graft"
+encounter_id = &"zone6-hull"
+resonance_delta = 15
+flags = Array[StringName]([&"zone6-vael-graft", &"zone6-sethi-trust"])
+action_text = "Accept Sethi's graft"
+response_text = "Sethi's people come out of the reef in a slow ring around Lantern-2. Where they touch the hull, pale stone grows over the steel, thin and warm. It takes an hour.\n\nWick: Hull integrity is higher than any rating I have. I do not understand how.\n\nMara: It will hold in the trench. They grow everything that way."

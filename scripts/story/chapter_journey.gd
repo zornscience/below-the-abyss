@@ -56,6 +56,7 @@ var gardens_layout: LumenGardensLayout
 var gardens_lights: LumenGardensLights
 var gardens_site: LumenGardensSite
 var gardens_vael: LumenGardensVael
+var gardens_hull: LumenGardensHull
 ## The Resonance tier read on arrival in the gardens (brief decision C). It does not change during the visit.
 var gardens_tier: int = StoryState.Tier.NEUTRAL
 ## LG-1 is a foundation build: the gardens are hidden unless a facilitator launches with --lumen-gardens. LG-6 turns it on.
@@ -110,6 +111,9 @@ func setup(game: ShelfPrototype) -> void:
 	gardens_vael = LumenGardensVael.new()
 	gardens_layout.add_child(gardens_vael)
 	gardens_vael.setup(scene,self)
+	gardens_hull = LumenGardensHull.new()
+	gardens_layout.add_child(gardens_hull)
+	gardens_hull.setup(scene,self)
 	vents_field = FurnaceVentsField.new()
 	vents_layout.add_child(vents_field)
 	vents_field.setup(scene)
@@ -260,7 +264,8 @@ static func gardens_arrival_text(tier: int) -> String:
 		StoryState.Tier.HOSTILE: return "Wick: Every light ahead of us is going out. The small lights are leaving. I think they know what this vessel has done."
 	return "Wick: The gardens are dim. The small lights are keeping their distance. They are watching us."
 func gardens_guidance() -> String:
-	if gardens_site.is_required_done(): return "✓ Mara's air pocket found · speak with Mara beside the dome · the terrace and the seed drift are optional · no radio here"
+	if gardens_hull.resolved(): return "✓ Lantern-2 has a hull for the trench · the way down is not open in this build · return to the anchor when ready"
+	if gardens_site.is_required_done(): return "✓ Mara's air pocket found · speak with Mara beside the dome about a hull for the trench · the terrace and the seed drift are optional · no radio here"
 	return "◇ Follow the gardens east to the lit dome against the far wall and scan it · no radio contact with Halcyon"
 func offer_gardens() -> void:
 	if not gardens_entry_available(): return
@@ -407,6 +412,8 @@ func resume_expedition() -> void:
 	await _transfer("twilight",false)
 func _arrival_notice(phase: String) -> void:
 	if phase=="gardens":
+		# Each arrival says what this visit's tier looks like, even if an earlier visit said something else (Codex on #90).
+		scene.revision.ui.notifications.renew("gardens-tier")
 		scene.revision.ui.notifications.enqueue("gardens-tier",gardens_arrival_text(gardens_tier),"Wick")
 		scene.revision.ui.notifications.enqueue("gardens-arrival","Lantern-2 is at the gardens anchor, deeper than any human vessel has been. The water is warmer than it should be. There is no radio contact with Halcyon. There is a light against the far wall to the east. The anchor returns to Halcyon.","Wick")
 		return
@@ -463,6 +470,7 @@ func prepare(value: Dictionary) -> void:
 	gardens_lights.set_enabled(gardens())
 	gardens_site.set_enabled(gardens())
 	gardens_vael.set_enabled(gardens())
+	gardens_hull.set_enabled(gardens())
 	# Radio silence from Zone 5 on (gardens brief decision G): hold Halcyon voices; deliver what was held at the dock.
 	if plain() or gardens(): scene.revision.ui.notifications.hold = func(source: String) -> bool: return source not in PLAIN_VOICES
 	elif scene.revision.ui.notifications.hold.is_valid(): scene.revision.ui.notifications.release_held()

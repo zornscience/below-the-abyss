@@ -876,6 +876,8 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 		return false
 	if not _verify_gardens_vael(game):
 		return false
+	if not _verify_gardens_hull(game):
+		return false
 	vessel.global_position = LumenGardensLayout.SPAWN
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)
@@ -884,6 +886,45 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_GARDENS_WIRING_FAIL anchor return delivered=%s save_status=%s" % [radio.texts.has("smoke-gardens-okafor"),game.saves.status])
 		return false
 	print("RELEASE_GARDENS_WIRING_PASS")
+	return true
+
+
+## LG-5 in this exact binary: beside the dome after the account, the hull page offers what the held tier allows and the
+## real page path decides it (at Neutral, through Sethi's one-mark answer), saved with Resonance and flags in a
+## checkpoint the schema accepts. Plain statements only: assert() is stripped from exports.
+func _verify_gardens_hull(game: ShelfPrototype) -> bool:
+	var hull: LumenGardensHull = game.journey.gardens_hull
+	if OS.get_cmdline_user_args().has("--break-gardens-hull-wiring"): hull.set_enabled(false)
+	var vessel: SubmarineController = game.submarine
+	vessel.global_position = LumenGardensData.DOME_AT+Vector2(-420,60)
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(false)
+	var ui: Node = game.revision.ui
+	var tier: int = game.journey.gardens_tier
+	var before: int = game.story.resonance()
+	hull.offer()
+	var steps: Array[String] = []
+	match tier:
+		StoryState.Tier.LISTENER: steps = ["AcceptGraft"]
+		StoryState.Tier.NEUTRAL: steps = ["AnswerSethi","Glyph%d" % HollowPlainWarden.MARKS.find(LumenGardensHull.SIGNAL),"AcceptGraft"]
+		_: steps = ["InstallForced"]
+	for step: String in steps:
+		var button: Button = ui.find_child(step,true,false) as Button
+		if button==null:
+			push_error("RELEASE_GARDENS_HULL_WIRING_FAIL page tier=%d missing=%s enabled=%s" % [tier,step,hull.enabled])
+			return false
+		button.pressed.emit()
+	var expected: StringName = LumenGardensHull.FORCED if tier==StoryState.Tier.HOSTILE else LumenGardensHull.GRAFT
+	var stored: Variant = JSON.parse_string(FileAccess.get_file_as_string(game.saves.store.path))
+	var decoded: Error = ExpeditionSchema.decode(stored.duplicate(true)).error if stored is Dictionary else ERR_INVALID_DATA
+	var saved: bool = stored is Dictionary and String(expected) in stored.story.decisions
+	var delta: int = game.story.definition(expected).resonance_delta
+	if not game.story.has_decision(expected) or game.story.resonance()!=before+delta or not saved or decoded!=OK or ui.find_child("ReturnFromHull",true,false)==null:
+		push_error("RELEASE_GARDENS_HULL_WIRING_FAIL decision tier=%d decided=%s saved=%s decoded=%s" % [tier,game.story.has_decision(expected),saved,error_string(decoded)])
+		return false
+	(ui.find_child("ReturnFromHull",true,false) as Button).pressed.emit()
+	vessel.set_simulation_enabled(false)
+	print("RELEASE_GARDENS_HULL_WIRING_PASS")
 	return true
 
 
@@ -910,7 +951,8 @@ func _verify_gardens_vael(game: ShelfPrototype) -> bool:
 	var second: bool = ui.find_child("MaraPage1",true,false)!=null
 	if second: (ui.find_child("MaraPage1",true,false) as Button).pressed.emit()
 	var third: bool = ui.find_child("MaraPage2",true,false)!=null
-	if third: (ui.find_child("MaraPage2",true,false) as Button).pressed.emit()
+	# LG-5: while the hull choice is open the last page leads into it; leave that to the hull check.
+	ui.radio_page.hide()
 	vessel.set_simulation_enabled(false)
 	vael.step(0.1)
 	var contact: bool = vael.contacted and String(ui.notifications.texts.get("gardens-sethi",""))==LumenGardensVael.sethi_line(tier) and vael.behaviour()==[&"leave",&"signal",&"approach"][tier]

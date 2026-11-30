@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ChoiceData" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/story/choice_data.gd" id="1"]
+[resource]
+script = ExtResource("1")
+stable_id = &"zone6-hull-tethys-forced"
+encounter_id = &"zone6-hull"
+resonance_delta = 0
+flags = Array[StringName]([&"zone6-tethys-hull-forced", &"zone6-tethys-beacon-forced"])
+action_text = "Install the Tethys hull"
+response_text = "There is no one left to offer anything else. Wick fits the Tethys pressure hull from the cradle, plate by plate, in the dark.\n\nWick: Rated for the trench. Installation complete.\n\nMara: Tethys does not give anything away for free."

@@ -417,6 +417,13 @@ func commit_story(value: Dictionary, choice_id: StringName) -> Error:
 			if not _scene.journey.plain_warden.near() or not _scene.research.is_completed(HollowPlainData.REQUIRED): return ERR_UNAUTHORIZED
 			if not position_clear(_scene.submarine.global_position,_scene.submarine.rotation) or _scene.submarine.hull_system.hull<=0 or _scene.journey.unsafe_at(_scene.submarine.global_position): return ERR_UNAVAILABLE
 			candidate.player = snapshot().player
+		if choice.encounter_id==LumenGardensHull.ENCOUNTER:
+			# The hull choice (LG-5): only in the gardens, only beside the dome after the air pocket is recorded, only a
+			# hull the tier allows (decision D), only in clear water with a hull, and never inside a hazard.
+			if _scene.journey==null or not _scene.journey.gardens(): return ERR_UNAVAILABLE
+			if not _scene.journey.gardens_vael.near_mara() or not _scene.research.is_completed(LumenGardensData.REQUIRED) or not LumenGardensHull.allowed(choice_id,_scene.story.tier()): return ERR_UNAUTHORIZED
+			if not position_clear(_scene.submarine.global_position,_scene.submarine.rotation) or _scene.submarine.hull_system.hull<=0 or _scene.journey.unsafe_at(_scene.submarine.global_position): return ERR_UNAVAILABLE
+			candidate.player = snapshot().player
 		if choice.research_record_id!=&"" and String(choice.research_record_id) not in candidate.progress.research:
 			candidate.progress.research.append(String(choice.research_record_id))
 			candidate.progress.research.sort()

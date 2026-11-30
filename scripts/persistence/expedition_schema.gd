@@ -102,6 +102,14 @@ static func decode(value: Variant) -> Dictionary:
 	if (String(FurnaceVentsDrill.SABOTAGE) in data.story.decisions or String(FurnaceVentsDrill.DEFEND) in data.story.decisions) and String(FurnaceVentsData.REQUIRED) not in data.progress.research: return {"error":ERR_INVALID_DATA}
 	# HP-4: the Warden decision exists only after Mara's final log, which is where it is offered.
 	if (String(HollowPlainWarden.ANSWER) in data.story.decisions or String(HollowPlainWarden.DRIVE_OFF) in data.story.decisions) and String(HollowPlainData.REQUIRED) not in data.progress.research: return {"error":ERR_INVALID_DATA}
+	# LG-5: a hull decision exists only after Mara's air pocket is recorded, and only a hull the tier allowed when it was
+	# made (brief decision D). The tier is the Resonance of the decisions before it, in order.
+	var before: int = 0
+	for id: Variant in data.story.decisions:
+		var definition: ChoiceData = StoryState.CATALOG.definition(StringName(id))
+		if definition!=null and definition.encounter_id==LumenGardensHull.ENCOUNTER:
+			if String(LumenGardensData.REQUIRED) not in data.progress.research or not LumenGardensHull.allowed(StringName(id),StoryState.tier_for(before)): return {"error":ERR_INVALID_DATA}
+		if definition!=null: before = clampi(before+definition.resonance_delta,-100,100)
 	# FV-6: Tethys's defence point exists exactly when the drill was defended.
 	if ("tethys-drill-defence" in awards)!=(String(FurnaceVentsDrill.DEFEND) in data.story.decisions): return {"error":ERR_INVALID_DATA}
 	if not twilight.is_empty():

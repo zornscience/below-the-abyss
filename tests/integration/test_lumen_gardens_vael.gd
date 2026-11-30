@@ -143,7 +143,8 @@ func test_mara_waits_for_the_air_pocket_and_her_account_writes_nothing() -> void
 	var before: String = FileAccess.get_file_as_string(game.saves.store.path)
 	var pages: PackedStringArray = await _read_account()
 	assert_eq(FileAccess.get_file_as_string(game.saves.store.path),before,"derived, never saved")
-	assert_false(game.revision.ui.radio_page.visible,"the last page returns to piloting")
+	# Rewritten on purpose in LG-5: while the hull choice is open, the last page leads into it instead of closing.
+	assert_not_null(game.revision.ui.find_child("AcceptGraft",true,false),"the last page leads into the hull choice")
 	assert_string_contains(pages[0],"Deep Heart")
 	assert_string_contains(pages[1],"Tethys")
 	assert_string_contains(pages[2],"distress song")

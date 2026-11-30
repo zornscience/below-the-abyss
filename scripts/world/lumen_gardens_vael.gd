@@ -81,8 +81,11 @@ func interact() -> bool:
 func show_page(index: int) -> void:
 	var text: String = (opening(tier)+"\n\n" if index==0 else "")+PAGES[index]
 	var last: bool = index==PAGES.size()-1
-	var next: Callable = _close if last else func() -> void: show_page(index+1)
-	scene.revision.ui.show_story_page(TITLES[index],text,"Return to piloting" if last else "Continue",next,StringName("MaraPage%d" % index),_close)
+	# LG-5: while the hull choice is open, the account leads into it.
+	var choosing: bool = last and journey.gardens_hull!=null and journey.gardens_hull.ready_to_decide()
+	var next: Callable = journey.gardens_hull.offer if choosing else (_close if last else func() -> void: show_page(index+1))
+	var label: String = "Talk about the trench" if choosing else ("Return to piloting" if last else "Continue")
+	scene.revision.ui.show_story_page(TITLES[index],text,label,next,StringName("MaraPage%d" % index),_close)
 func _close() -> void:
 	scene.revision.ui.radio_page.hide()
 	scene.resume_route()

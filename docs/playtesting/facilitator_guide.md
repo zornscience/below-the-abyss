@@ -57,6 +57,15 @@ Scanning the drone's data core in the vents and deciding the drill then makes th
 The switches can be combined to stop at any earlier chapter. The plain debrief's last line mentions a region that is
 not playable (the Lumen Gardens); record any confusion about that.
 
+The Lumen Gardens (Zone 6) are being built. Until LG-6 they are a **foundation build** with no objectives, hidden in a
+normal launch. A facilitator can open them after the Warden is decided with:
+
+```sh
+./below-the-abyss.x86_64 -- --lumen-gardens
+```
+
+Do not use this switch for an ordinary session.
+
 ## Consistent observation
 
 1. Give the participant the build and spoiler-free player guide, with no walkthrough.

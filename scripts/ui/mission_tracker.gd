@@ -26,6 +26,11 @@ func setup(value: ShelfPrototype) -> void:
 	refresh()
 func refresh() -> void:
 	if scene==null: return
+	if scene.journey!=null and scene.journey.gardens():
+		title.text = "◇ THE LUMEN GARDENS"
+		detail.text = scene.journey.gardens_guidance()
+		_reflow()
+		return
 	if scene.journey!=null and scene.journey.plain():
 		title.text = "◇ THE HOLLOW PLAIN"
 		detail.text = scene.journey.plain_guidance()

@@ -7,6 +7,8 @@ const CAVES_PRESSURE_FIT: ExpeditionPressureFit = preload("res://resources/story
 const VENTS_PRESSURE_FIT: ExpeditionPressureFit = preload("res://resources/story/furnace_vents_pressure_fit.tres")
 ## Zone 5 (HP-1): its own baseline, so every hull rank rates the 4,000 to 6,000 m plain (brief decision A).
 const PLAIN_PRESSURE_FIT: ExpeditionPressureFit = preload("res://resources/story/hollow_plain_pressure_fit.tres")
+## Zone 6 (LG-1): its own baseline, so every hull rank rates the 6,000 to 8,000 m gardens (brief decision A).
+const GARDENS_PRESSURE_FIT: ExpeditionPressureFit = preload("res://resources/story/lumen_gardens_pressure_fit.tres")
 ## Oxygen is the main pressure in the caves (brief §2, DC-2): their own rate, authored in a Resource.
 const CAVES_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/drowned_caves_resources.tres")
 ## FV-2: heat loads the cooling plant, so the vents drain battery faster; oxygen sits between Twilight and the caves.
@@ -48,6 +50,9 @@ const PLAIN_VOICES: Array[String] = ["Wick","Mara"]
 var plain_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-hollow-plain")
 ## Smoke-test seam: the release smoke clears this to prove the debrief button is the debrief's only way in.
 var plain_debrief_enabled: bool = true
+var gardens_layout: LumenGardensLayout
+## LG-1 is a foundation build: the gardens are hidden unless a facilitator launches with --lumen-gardens. LG-6 turns it on.
+var gardens_entry_enabled: bool = OS.get_cmdline_user_args().has("--lumen-gardens")
 ## The vents descent is offered at the Halcyon dock once Mara's required cave log is recorded (FV-6). A facilitator
 ## can launch with --no-furnace-vents to hide it, for a session that should stop at the caves.
 var vents_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-furnace-vents")
@@ -73,7 +78,7 @@ func setup(game: ShelfPrototype) -> void:
 	set_physics_process(false)
 	var title: Label = scene.route_menu.find_child("Title",true,false) as Label
 	_pause_title = title.text if title!=null else "EXPEDITION / PAUSED"
-	assert(PRESSURE_FIT.is_valid() and CAVES_PRESSURE_FIT.is_valid() and VENTS_PRESSURE_FIT.is_valid() and PLAIN_PRESSURE_FIT.is_valid() and CAVES_RESOURCES.is_valid() and VENTS_RESOURCES.is_valid() and PLAIN_RESOURCES.is_valid())
+	assert(PRESSURE_FIT.is_valid() and CAVES_PRESSURE_FIT.is_valid() and VENTS_PRESSURE_FIT.is_valid() and PLAIN_PRESSURE_FIT.is_valid() and GARDENS_PRESSURE_FIT.is_valid() and CAVES_RESOURCES.is_valid() and VENTS_RESOURCES.is_valid() and PLAIN_RESOURCES.is_valid())
 	layout = TwilightShelfLayout.new()
 	scene.region.add_child(layout)
 	layout.configure(scene.chapter.dressing.rocks._paint)
@@ -86,6 +91,9 @@ func setup(game: ShelfPrototype) -> void:
 	plain_layout = HollowPlainLayout.new()
 	scene.region.add_child(plain_layout)
 	plain_layout.configure(scene.chapter.dressing.rocks._paint)
+	gardens_layout = LumenGardensLayout.new()
+	scene.region.add_child(gardens_layout)
+	gardens_layout.configure(scene.chapter.dressing.rocks._paint)
 	vents_field = FurnaceVentsField.new()
 	vents_layout.add_child(vents_field)
 	vents_field.setup(scene)
@@ -164,10 +172,13 @@ func vents() -> bool:
 	return state.phase=="vents"
 func plain() -> bool:
 	return state.phase=="plain"
+func gardens() -> bool:
+	return state.phase=="gardens"
 ## A deep chapter is being flown: the Twilight Shelf, the Drowned Caves, the Furnace Vents or the Hollow Plain.
 func in_field() -> bool:
-	return active() or caves() or vents() or plain()
+	return active() or caves() or vents() or plain() or gardens()
 func pressure_fit() -> ExpeditionPressureFit:
+	if gardens(): return GARDENS_PRESSURE_FIT
 	if plain(): return PLAIN_PRESSURE_FIT
 	if vents(): return VENTS_PRESSURE_FIT
 	return CAVES_PRESSURE_FIT if caves() else PRESSURE_FIT
@@ -175,6 +186,7 @@ func near_tether() -> bool:
 	if caves(): return scene.submarine.global_position.distance_to(DrownedCavesLayout.SPAWN)<=180
 	if vents(): return scene.submarine.global_position.distance_to(FurnaceVentsLayout.SPAWN)<=180
 	if plain(): return scene.submarine.global_position.distance_to(HollowPlainLayout.SPAWN)<=180
+	if gardens(): return scene.submarine.global_position.distance_to(LumenGardensLayout.SPAWN)<=180
 	return active() and scene.submarine.global_position.distance_to(TwilightShelfLayout.SPAWN)<=180
 func caves_unlocked() -> bool:
 	return scene.missions.snapshot().get(String(TwilightShelfData.MISSION),{}).get("state")=="claimed"
@@ -220,6 +232,20 @@ func offer_plain() -> void:
 func descend_plain() -> void:
 	if not plain_entry_available(): return
 	await _transfer("plain",true)
+## The Lumen Gardens open once Mara's final log is recorded and the Warden is decided (brief decision B).
+func gardens_unlocked() -> bool:
+	return plain_unlocked() and scene.research.is_completed(HollowPlainData.REQUIRED) and scene.story.resolved(HollowPlainWarden.ENCOUNTER)
+func gardens_entry_available() -> bool:
+	return gardens_entry_enabled and at_station() and gardens_unlocked()
+func gardens_guidance() -> String:
+	return "◇ Foundation build · the gardens run east from the anchor · no objectives yet · no radio here · return to the anchor for Halcyon"
+func offer_gardens() -> void:
+	if not gardens_entry_available(): return
+	_show("THE LUMEN GARDENS / DESCENT","Lantern-2 will be serviced and refitted with an 8,000 m pressure baseline, then lowered past the Warden's path to the gardens anchor at about 6,200 m. Radio contact with Halcyon will fail below the anchor. This is a foundation build: the gardens are open to explore and have no objectives yet. The gardens anchor returns you to Halcyon.","Descend",descend_gardens,&"BeginGardens")
+	(scene.revision.ui.find_child("StoryBack",true,false) as Button).text = "Stay at Halcyon"
+func descend_gardens() -> void:
+	if not gardens_entry_available(): return
+	await _transfer("gardens",true)
 ## The Halcyon debrief for the vents: derived, never saved, offered once the data core is recorded (FV-6).
 ## It reports Tethys's response to the drill decision; the defence point itself was saved with the decision.
 func vents_debrief_available() -> bool:
@@ -346,7 +372,7 @@ func descend_vents() -> void:
 	await _transfer("vents",true)
 func offer_return() -> void:
 	if not near_tether(): return
-	var title: String = "CAVE ANCHOR / HALCYON TRANSFER" if caves() else ("VENT ANCHOR / HALCYON TRANSFER" if vents() else ("PLAIN ANCHOR / HALCYON TRANSFER" if plain() else "ASCENT TETHER / HALCYON TRANSFER"))
+	var title: String = "CAVE ANCHOR / HALCYON TRANSFER" if caves() else ("VENT ANCHOR / HALCYON TRANSFER" if vents() else ("PLAIN ANCHOR / HALCYON TRANSFER" if plain() else ("GARDENS ANCHOR / HALCYON TRANSFER" if gardens() else "ASCENT TETHER / HALCYON TRANSFER")))
 	_show(title,"Return to Halcyon for repair, supplies and research refitting. Resume from this deployment pocket afterward; expedition records remain intact.","Return to Halcyon",return_to_station,&"ReturnHalcyon")
 	(scene.revision.ui.find_child("StoryBack",true,false) as Button).text = "Stay here"
 func return_to_station() -> void:
@@ -356,6 +382,9 @@ func resume_expedition() -> void:
 	if not at_station(): return
 	await _transfer("twilight",false)
 func _arrival_notice(phase: String) -> void:
+	if phase=="gardens":
+		scene.revision.ui.notifications.enqueue("gardens-arrival","Lantern-2 is at the gardens anchor, deeper than any human vessel has been. The water is warmer than it should be. This build has no objectives here yet. There is no radio contact with Halcyon. The anchor returns to Halcyon.","Wick")
+		return
 	if phase=="plain":
 		scene.revision.ui.notifications.enqueue("plain-radio-lost","Wick: Okafor's last transmission broke up at the anchor: \"...hear you, Lantern-2, we're losing the...\" Nothing since. From here it is just us.","Wick")
 		scene.revision.ui.notifications.enqueue("plain-arrival","Lantern-2 is at the plain anchor. Flat sediment in every direction, and almost no light. The headlight reaches a few metres; a sonar ping shows the terrain for a few seconds. Lantern-1's beacon should be somewhere east. The anchor returns to Halcyon.","Wick")
@@ -393,7 +422,7 @@ func show_station() -> void:
 	scene.revision.ui.show_dock()
 func prepare(value: Dictionary) -> void:
 	state = value.duplicate(true)
-	scene.exploration_map.presentation_name = "TWILIGHT SHELF" if active() else ("DROWNED CAVES" if caves() else ("FURNACE VENTS" if vents() else ("HOLLOW PLAIN" if plain() else "CONTINENTAL SHELF")))
+	scene.exploration_map.presentation_name = "TWILIGHT SHELF" if active() else ("DROWNED CAVES" if caves() else ("FURNACE VENTS" if vents() else ("HOLLOW PLAIN" if plain() else ("LUMEN GARDENS" if gardens() else "CONTINENTAL SHELF"))))
 	scene.chapter._activate(not in_field() and state.phase!="prototype")
 	layout.set_enabled(active())
 	caves_layout.set_enabled(caves())
@@ -401,8 +430,9 @@ func prepare(value: Dictionary) -> void:
 	plain_layout.set_enabled(plain())
 	plain_site.set_enabled(plain())
 	plain_warden.set_enabled(plain())
-	# Radio silence: hold Halcyon voices in the plain; deliver what was held as soon as the vessel leaves it.
-	if plain(): scene.revision.ui.notifications.hold = func(source: String) -> bool: return source not in PLAIN_VOICES
+	gardens_layout.set_enabled(gardens())
+	# Radio silence from Zone 5 on (gardens brief decision G): hold Halcyon voices; deliver what was held at the dock.
+	if plain() or gardens(): scene.revision.ui.notifications.hold = func(source: String) -> bool: return source not in PLAIN_VOICES
 	elif scene.revision.ui.notifications.hold.is_valid(): scene.revision.ui.notifications.release_held()
 	vents_field.set_enabled(vents())
 	vents_drones.set_enabled(vents())
@@ -418,7 +448,7 @@ func prepare(value: Dictionary) -> void:
 	hunt.set_enabled(active())
 	expedition.set_enabled(active())
 	var pools: SubmarineResourceSystem = scene.submarine.resource_system
-	var profile: SubmarineResourceConfig = CAVES_RESOURCES if caves() else (VENTS_RESOURCES if vents() else (PLAIN_RESOURCES if plain() else (preload("res://resources/balance/twilight_resources.tres") if active() else _shallow_resources)))
+	var profile: SubmarineResourceConfig = CAVES_RESOURCES if caves() else (VENTS_RESOURCES if vents() else (PLAIN_RESOURCES if plain() or gardens() else (preload("res://resources/balance/twilight_resources.tres") if active() else _shallow_resources)))
 	if pools.configuration!=profile:
 		var battery: float = pools.battery
 		var oxygen: float = pools.oxygen
@@ -435,7 +465,7 @@ func prepare(value: Dictionary) -> void:
 		scene.exploration_map.canvas.chart_caption = ""
 		scene.exploration_map.canvas.public_anchor = Vector2.INF
 	var title: Label = scene.route_menu.find_child("Title",true,false) as Label
-	if title!=null: title.text = "TWILIGHT SHELF / PAUSED" if active() else ("DROWNED CAVES / PAUSED" if caves() else ("FURNACE VENTS / PAUSED" if vents() else ("HOLLOW PLAIN / PAUSED" if plain() else _pause_title)))
+	if title!=null: title.text = "TWILIGHT SHELF / PAUSED" if active() else ("DROWNED CAVES / PAUSED" if caves() else ("FURNACE VENTS / PAUSED" if vents() else ("HOLLOW PLAIN / PAUSED" if plain() else ("LUMEN GARDENS / PAUSED" if gardens() else _pause_title))))
 	if caves():
 		(scene.route_menu.get_node("%Brief") as Label).text = "The Drowned Caves: follow the flooded passage east to the far chamber and scan Mara's recorder; the rest is optional. Oxygen drains much faster here. Return through the cave anchor for Halcyon."
 		(scene.hud.identity_container().get_node("Vessel") as Label).text = "LANTERN-2"
@@ -469,7 +499,18 @@ func prepare(value: Dictionary) -> void:
 		scene.narrative.conclusion_provider = func() -> bool: return false
 		scene.narrative.debrief_ready_provider = func() -> bool: return false
 		scene.narrative.guidance_provider = plain_guidance
-	elif scene.narrative.guidance_provider==caves_guidance or scene.narrative.guidance_provider==vents_guidance or scene.narrative.guidance_provider==plain_guidance:
+	elif gardens():
+		(scene.route_menu.get_node("%Brief") as Label).text = "The Lumen Gardens (foundation build): the gardens are open to explore and have no objectives yet. There is no radio contact with Halcyon here. Return through the gardens anchor for Halcyon."
+		(scene.hud.identity_container().get_node("Vessel") as Label).text = "LANTERN-2"
+		scene.region.spawn.position = LumenGardensLayout.SPAWN
+		scene.region.camera_bounds = LumenGardensLayout.CAMERA
+		scene.region.configure_camera(scene.submarine.get_node("Camera2D") as Camera2D)
+		scene.missions.progress_filter = func(id: StringName) -> bool: return id==TwilightShelfData.MISSION
+		scene.narrative.entries_provider = entries
+		scene.narrative.conclusion_provider = func() -> bool: return false
+		scene.narrative.debrief_ready_provider = func() -> bool: return false
+		scene.narrative.guidance_provider = gardens_guidance
+	elif scene.narrative.guidance_provider==caves_guidance or scene.narrative.guidance_provider==vents_guidance or scene.narrative.guidance_provider==plain_guidance or scene.narrative.guidance_provider==gardens_guidance:
 		scene.narrative.guidance_provider = expedition.guidance
 	if active():
 		(scene.route_menu.get_node("%Brief") as Label).text = "Trace the severed line, recover Mara's field log, inspect the western whaler and resolve the trapped contact in either order. Optional loggers are not required. Return through the ascent tether for Halcyon refit and debrief."
@@ -484,7 +525,15 @@ func prepare(value: Dictionary) -> void:
 		scene.narrative.guidance_provider = expedition.guidance
 	refresh()
 func refresh() -> void:
-	if plain():
+	if gardens():
+		scene.exploration_map.presentation_bounds = Rect2(LumenGardensLayout.CAMERA)
+		scene.exploration_map.canvas.has_report = false
+		scene.exploration_map.canvas.survey_enabled = false
+		scene.exploration_map.canvas.chart_caption = "LUMEN GARDENS / SURVEYED EXTENT"
+		scene.exploration_map.canvas.public_anchor = LumenGardensLayout.SPAWN
+		(scene.exploration_map.find_child("Legend",true,false) as Label).text = "▲ YOU / vessel position\n◇ GARDENS ANCHOR / Halcyon access\n— Surveyed extent"
+		scene.exploration_map.refresh()
+	elif plain():
 		scene.exploration_map.presentation_bounds = Rect2(HollowPlainLayout.CAMERA)
 		scene.exploration_map.canvas.has_report = false
 		scene.exploration_map.canvas.survey_enabled = false

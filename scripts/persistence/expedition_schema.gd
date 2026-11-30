@@ -75,7 +75,7 @@ static func decode(value: Variant) -> Dictionary:
 	if version<9:
 		if data.has("journey"): return {"error":ERR_INVALID_DATA}
 		data.journey = ExpeditionJourneyState.fresh()
-	if data.size() != 12 or not StoryState.valid_snapshot(data.get("story")) or not valid_prototype(data.get("prototype")) or not data.get("legacy_conclusion") is bool or not ExcavationState.valid(data.get("terrain")) or not data.get("format") is String or data.format != "bta-expedition" or not data.get("region_id") is String or data.region_id not in [REGION,ExpeditionJourneyState.TWILIGHT,ExpeditionJourneyState.CAVES,ExpeditionJourneyState.VENTS,ExpeditionJourneyState.PLAIN,ExpeditionJourneyState.GARDENS] \
+	if data.size() != 12 or not StoryState.valid_snapshot(data.get("story")) or not valid_prototype(data.get("prototype")) or not data.get("legacy_conclusion") is bool or not ExcavationState.valid(data.get("terrain")) or not data.get("format") is String or data.format != "bta-expedition" or not data.get("region_id") is String or data.region_id not in [REGION,ExpeditionJourneyState.TWILIGHT,ExpeditionJourneyState.CAVES,ExpeditionJourneyState.VENTS,ExpeditionJourneyState.PLAIN,ExpeditionJourneyState.GARDENS,ExpeditionJourneyState.TRENCH] \
 		or not data.get("legacy_imported") is bool or data.legacy_imported != true or not data.get("player") is Dictionary \
 		or not data.get("route") is Dictionary or not valid_progress(data.get("progress")):
 		return {"error": ERR_INVALID_DATA}
@@ -123,6 +123,8 @@ static func decode(value: Variant) -> Dictionary:
 	if data.journey.phase=="plain" and String(FurnaceVentsDrill.SABOTAGE) not in data.story.decisions and String(FurnaceVentsDrill.DEFEND) not in data.story.decisions: return {"error":ERR_INVALID_DATA}
 	# LG-1: the Lumen Gardens open only after Zone 5's choice (brief decision B).
 	if data.journey.phase=="gardens" and String(HollowPlainWarden.ANSWER) not in data.story.decisions and String(HollowPlainWarden.DRIVE_OFF) not in data.story.decisions: return {"error":ERR_INVALID_DATA}
+	# HT-1: the trench opens only after Zone 6's hull decision, whichever hull (brief decision B).
+	if data.journey.phase=="trench" and String(LumenGardensHull.GRAFT) not in data.story.decisions and String(LumenGardensHull.TETHYS) not in data.story.decisions and String(LumenGardensHull.FORCED) not in data.story.decisions: return {"error":ERR_INVALID_DATA}
 	data.story.resonance = int(data.story.resonance)
 	data.schema_version = VERSION
 	var player: Dictionary = data.player

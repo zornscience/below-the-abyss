@@ -28,8 +28,10 @@ This runs a debug (editor) binary. Launching the template once in the playtest e
 """
 
 import argparse
+import itertools
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -47,9 +49,9 @@ CRYSTAL = {"leave": "zone3-crystal-leave", "take": "zone3-crystal-take", "none":
 DRILL = {"sabotage": "zone4-drill-sabotage", "defend": "zone4-drill-defend"}
 WARDEN = {"answer": "zone5-warden-answer", "drive-off": "zone5-warden-drive-off"}
 TARGETS = ("caves", "gardens")
-# Presets for --tier, with the default bloom (collect, -15) and sentinel (release, +15). Each lands well inside its
-# tier: crystal +-15, drill +-25, Warden +-15. tests/python/test_playtest_profile.py checks them against the .tres
-# deltas, so a rebalance that moves a preset out of its tier fails a test rather than misleading a facilitator.
+# Preferred choices for --tier with the default bloom (collect, -15) and sentinel (release, +15). They are used when
+# they land in the requested tier for the requested bloom and sentinel; otherwise choose_deep() searches every Zone 3
+# to 5 combination for the one deepest inside the tier (Codex on #92: a non-default bloom moved the presets by 30).
 TIER_PRESETS = {
     "listener": {"crystal": "leave", "drill": "sabotage", "warden": "answer"},      # +55
     "neutral": {"crystal": "leave", "drill": "sabotage", "warden": "drive-off"},    # +25
@@ -71,6 +73,60 @@ def tier(resonance: int) -> str:
     return "listener" if resonance >= 40 else ("hostile" if resonance <= -40 else "neutral")
 
 
+def choice_deltas() -> dict[str, int]:
+    """Every story choice's Resonance delta, read from the game's own resources/story/*.tres."""
+    deltas: dict[str, int] = {}
+    for path in sorted((ROOT / "resources/story").glob("*.tres")):
+        text = path.read_text(encoding="utf-8")
+        found = re.search(r'stable_id = &"([^"]+)"', text)
+        if found:
+            delta = re.search(r"resonance_delta = (-?\d+)", text)
+            deltas[found.group(1)] = int(delta.group(1)) if delta else 0
+    return deltas
+
+
+def predict(bloom: str, sentinel: str, deep: dict | None, deltas: dict[str, int] | None = None) -> int:
+    """The Resonance the game will hold after these choices, in order, clamped as StoryState clamps it."""
+    deltas = deltas if deltas is not None else choice_deltas()
+    total = 0
+    for decision in (BLOOM[bloom], SENTINEL[sentinel], *deep_decisions(deep)):
+        total = max(-100, min(100, total + deltas[decision]))
+    return total
+
+
+def margin(resonance: int, wanted: str) -> int:
+    """How far inside the wanted tier a Resonance lies (negative when outside it)."""
+    if wanted == "listener":
+        return resonance - 40
+    if wanted == "hostile":
+        return -40 - resonance
+    return min(resonance + 39, 39 - resonance)
+
+
+def choose_deep(bloom: str, sentinel: str, wanted: str, fixed: dict | None = None,
+                deltas: dict[str, int] | None = None) -> dict:
+    """Zone 3 to 5 choices that land in the wanted tier after this bloom and sentinel. Explicit choices in `fixed` are
+    kept. The preferred preset is used when it lands; otherwise the combination deepest inside the tier. Raises
+    ValueError when no combination can reach the tier."""
+    deltas = deltas if deltas is not None else choice_deltas()
+    fixed = {key: value for key, value in (fixed or {}).items() if value}
+    preset = dict(TIER_PRESETS[wanted], **fixed)
+    if tier(predict(bloom, sentinel, preset, deltas)) == wanted:
+        return preset
+    best: tuple[int, dict] | None = None
+    for crystal, drill, warden in itertools.product(sorted(CRYSTAL), sorted(DRILL), sorted(WARDEN)):
+        deep = {"crystal": crystal, "drill": drill, "warden": warden}
+        if any(deep[key] != value for key, value in fixed.items()):
+            continue
+        room = margin(predict(bloom, sentinel, deep, deltas), wanted)
+        if room >= 0 and (best is None or room > best[0]):
+            best = (room, deep)
+    if best is None:
+        raise ValueError(f"no Zone 3 to 5 choices reach the {wanted} tier after bloom={bloom}, sentinel={sentinel}"
+                         + (f" with {fixed}" if fixed else ""))
+    return best[1]
+
+
 def deep_decisions(deep: dict | None) -> list[str]:
     if not deep:
         return []
@@ -84,8 +140,8 @@ def xdg(base: Path) -> dict:
     return env
 
 
-def validate_profile(save: dict, bloom: str, sentinel: str, deep: dict | None = None) -> None:
-    """Raise ValueError unless the save is a dock checkpoint holding the requested choices."""
+def validate_profile(save: dict, bloom: str, sentinel: str, deep: dict | None = None, want_tier: str | None = None) -> None:
+    """Raise ValueError unless the save is a dock checkpoint holding the requested choices (and tier, if asked)."""
     if save.get("schema_version") != SCHEMA_VERSION or len(save) != SCHEMA_FIELDS:
         raise ValueError(f"expected schema {SCHEMA_VERSION} with {SCHEMA_FIELDS} fields, got "
                          f"{save.get('schema_version')} with {len(save)}")
@@ -106,6 +162,10 @@ def validate_profile(save: dict, bloom: str, sentinel: str, deep: dict | None = 
         crystals = {d for d in CRYSTAL.values() if d} & set(decisions)
         if deep["crystal"] == "none" and crystals:
             raise ValueError(f"no crystal decision was requested, found {sorted(crystals)}")
+    if want_tier:
+        resonance = int(save.get("story", {}).get("resonance", 0))
+        if tier(resonance) != want_tier:
+            raise ValueError(f"the {want_tier} tier was requested but the save holds {resonance} ({tier(resonance)})")
 
 
 def manifest(save: dict, bloom: str, sentinel: str, commit: str, deep: dict | None = None) -> dict:
@@ -157,7 +217,7 @@ def commit() -> str:
     return head.stdout.strip() + ("-dirty" if dirty.stdout.strip() else "")
 
 
-def build(bloom: str, sentinel: str, out: Path, deep: dict | None = None) -> dict:
+def build(bloom: str, sentinel: str, out: Path, deep: dict | None = None, wanted: str | None = None) -> dict:
     if out.exists() and any(out.iterdir()):
         raise RuntimeError(f"{out} is not empty. Choose another --out or remove it first.")
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -189,7 +249,7 @@ def build(bloom: str, sentinel: str, out: Path, deep: dict | None = None) -> dic
         shutil.rmtree(out / folder, ignore_errors=True)
         (out / folder).mkdir()
     save = json.loads((out / "data" / SAVE).read_text(encoding="utf-8"))
-    validate_profile(save, bloom, sentinel, deep)
+    validate_profile(save, bloom, sentinel, deep, wanted)
     # A fresh launch on a throwaway copy, as a facilitator would check it. The template is untouched.
     with tempfile.TemporaryDirectory(prefix="bta-profile-check-") as scratch:
         copy = Path(scratch) / "copy"
@@ -220,15 +280,22 @@ def main() -> None:
     parser.add_argument("--out", type=Path, help="default: build/playtest-profiles/<bloom>-<sentinel>[-<crystal>-<drill>-<warden>]")
     args = parser.parse_args()
     deep = None
+    fixed = {key: getattr(args, key) for key in ("crystal", "drill", "warden")}
     if args.target == "gardens":
-        deep = dict(TIER_PRESETS[args.tier or "listener"])
-        for key in ("crystal", "drill", "warden"):
-            if getattr(args, key):
-                deep[key] = getattr(args, key)
+        try:
+            if args.tier:
+                deep = choose_deep(args.bloom, args.sentinel, args.tier, fixed)
+            else:
+                deep = dict(TIER_PRESETS["listener"], **{key: value for key, value in fixed.items() if value})
+        except ValueError as error:
+            print(f"FAIL: {error}", file=sys.stderr)
+            raise SystemExit(1)
+        expected = predict(args.bloom, args.sentinel, deep)
+        print(f"Zone 3 to 5 choices: {deep} (expected Resonance {expected}, {tier(expected)})", flush=True)
     out = (args.out or default_out(args.bloom, args.sentinel, deep)).resolve()
     created = not out.exists()
     try:
-        details = build(args.bloom, args.sentinel, out, deep)
+        details = build(args.bloom, args.sentinel, out, deep, args.tier)
     except (OSError, RuntimeError, ValueError, KeyError) as error:
         if created:
             shutil.rmtree(out, ignore_errors=True)

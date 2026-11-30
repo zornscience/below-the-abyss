@@ -74,6 +74,12 @@ python3 tools/build_playtest_profile.py --target gardens --tier neutral    # lea
 python3 tools/build_playtest_profile.py --target gardens --tier hostile    # take, defend, drive off: -55
 ```
 
+The Resonance values above are for the default `--bloom collect --sentinel release`. With other Zone 1 and 2
+choices, `--tier` picks different Zone 3 to 5 choices so the tier still holds (it prints them before building),
+refuses a combination that cannot reach the tier, and fails the build if the save does not land in it. Two cannot:
+after observing the bloom and releasing the sentinel (+30) no Zone 3 to 5 choices reach Hostile, and after collecting
+the bloom and capturing the sentinel (-30) none reach Listener.
+
 ## Consistent observation
 
 1. Give the participant the build and spoiler-free player guide, with no walkthrough.

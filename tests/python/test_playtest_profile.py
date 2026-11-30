@@ -151,3 +151,43 @@ class GardensProfileTests(unittest.TestCase):
             resonance = sum(deltas[d] for d in chosen)
             self.assertEqual(p.tier(resonance), name, f"{name} preset lands at {resonance}")
 
+    def test_every_reachable_tier_is_built_and_every_unreachable_one_refused(self):
+        """Codex on #92: a non-default bloom moved the fixed presets by 30 and built the wrong tier. Reachability is
+        brute-forced here from the real deltas, not assumed: Zones 3 to 5 move Resonance by at most 55."""
+        import itertools
+        deltas = p.choice_deltas()
+        for bloom in p.BLOOM:
+            for sentinel in p.SENTINEL:
+                for wanted in p.TIER_PRESETS:
+                    reachable = any(p.tier(p.predict(bloom, sentinel, {'crystal': c, 'drill': d, 'warden': w}, deltas)) == wanted
+                                    for c, d, w in itertools.product(p.CRYSTAL, p.DRILL, p.WARDEN))
+                    if reachable:
+                        deep = p.choose_deep(bloom, sentinel, wanted, deltas=deltas)
+                        self.assertEqual(p.tier(p.predict(bloom, sentinel, deep, deltas)), wanted, f"{bloom}/{sentinel}/{wanted}")
+                    else:
+                        with self.assertRaisesRegex(ValueError, f'reach the {wanted} tier'):
+                            p.choose_deep(bloom, sentinel, wanted, deltas=deltas)
+
+    def test_known_reachability_from_zone_one_and_two(self):
+        with self.assertRaisesRegex(ValueError, 'hostile'):
+            p.choose_deep('observe', 'release', 'hostile')     # starts at +30: the best Zones 3 to 5 can do is -25
+        with self.assertRaisesRegex(ValueError, 'listener'):
+            p.choose_deep('collect', 'capture', 'listener')    # starts at -30: the best Zones 3 to 5 can do is +25
+
+    def test_the_preferred_preset_is_kept_when_it_lands_and_replaced_when_it_does_not(self):
+        self.assertEqual(p.choose_deep('collect', 'release', 'hostile'), p.TIER_PRESETS['hostile'])
+        deep = p.choose_deep('observe', 'release', 'neutral')
+        self.assertNotEqual(deep, p.TIER_PRESETS['neutral'], "observe is +15, so the default neutral preset reaches +55")
+        self.assertEqual(p.tier(p.predict('observe', 'release', deep)), 'neutral')
+
+    def test_explicit_choices_are_kept_and_impossible_requests_are_refused(self):
+        self.assertEqual(p.choose_deep('collect', 'release', 'hostile', {'drill': 'defend'})['drill'], 'defend')
+        with self.assertRaisesRegex(ValueError, "no Zone 3 to 5 choices reach the hostile tier"):
+            p.choose_deep('collect', 'release', 'hostile', {'drill': 'sabotage', 'warden': 'answer'})
+
+    def test_a_built_save_outside_the_requested_tier_is_rejected(self):
+        save = gardens_save(drill='zone4-drill-defend', warden='zone5-warden-drive-off', resonance=-25)
+        with self.assertRaisesRegex(ValueError, 'hostile tier was requested'):
+            p.validate_profile(save, 'collect', 'release', dict(DEEP, drill='defend', warden='drive-off'), 'hostile')
+        p.validate_profile(gardens_save(resonance=55), 'collect', 'release', DEEP, 'listener')
+

@@ -150,6 +150,12 @@ gate and the schema (`lg-5`). **LG-6** closes the chapter: a derived gardens deb
 Zone 7 teaser, the descent **on by default** (`-- --no-lumen-gardens` hides it), and `--target gardens` in the profile
 builder (`lg-6`). The chapter is built end to end and **no human has played it**.
 
+**Halvard Trench and Ith (Zone 7).** Planned in `docs/design/halvard-trench-brief.md` as HT-1 to HT-6 (decisions
+made by Claude under delegation, 2026-11-30), again past the recommended play-first checkpoint at the designer's
+request. Allegiance ("who stands with you") is derived from the Zone 5 Warden choice and the tier (**decision C is
+invented**: the Bible names only the two ends); Zone 7 adds no Resonance choice (**decision E**); Wardens that hunt
+the vessel are avoid-only hazards, because new combat is still forbidden. Nothing is built yet.
+
 **Fixed hazard (2026-11-27, PR #69).** A release export segfaulted when a scene change landed in the same
 frame as deferred UI callbacks (tutorial layout, accessibility reflow, story-read reset, recovery
 trigger), which reached a null tree or viewport. Those callbacks now return when their node has left the

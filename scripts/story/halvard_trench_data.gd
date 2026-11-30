@@ -20,7 +20,7 @@ static func records() -> Array[Dictionary]:
 	return [
 		{"id":String(CRADLE_ENTRANCE),"title":"The way into the Cradle","at":HalvardTrenchLayout.FAR_END+Vector2(120,0),"type":"geological","source":"Wick",
 			"text":"A seam in the trench floor, wider than Lantern-2, lit faintly from below. The water rising through it is warm.\n\nWick: Whatever the Heart is, it is under this. The way down is open. I do not think we are ready for it yet."},
-		{"id":String(ITH_TERRACES),"title":"Ith (optional)","at":Vector2(73700,36500),"type":"artificial","source":"Wick",
+		{"id":String(ITH_TERRACES),"title":"Ith (optional)","at":HalvardTrenchSite.arch(ITH_LEDGES[1],0),"type":"artificial","source":"Wick",
 			"text":"Terraces of pale grown stone climb both walls of the trench, one above another, with doorways and no doors. Light moves along them in slow patterns.\n\nWick: A city. Grown into the walls, all the way up. Nobody built this. It was raised."},
 		{"id":String(KEEPER_ARCHIVE),"title":"Keeper archive (optional)","at":Vector2(73400,38350),"type":"artificial","source":"Wick",
 			"text":"A wall of living crystal on one of the lower terraces, each facet holding a slow pulse of light.\n\nWick: It is an archive. They keep memories in it. I can read one line: the first time they met people, long ago, in caves above the water, and how it ended. They remember it as if it were last year."},

@@ -188,6 +188,17 @@ func test_every_record_has_a_drawn_marker_the_darkness_can_reveal() -> void:
 	assert_eq(markers.size(),HalvardTrenchData.ids().size())
 	for id: StringName in HalvardTrenchData.ids(): assert_true(Rect2(HalvardTrenchLayout.CAMERA).has_point(markers.get(id,Vector2.INF)))
 	assert_true(game.journey.trench_layout.is_ancestor_of(game.journey.trench_site),"drawn in the region the sonar darkness covers")
+## Codex on #97: the terraces target sat in unmarked water 560 units from the nearest arch. Every record must be in
+## scan range of something the trench draws.
+func test_every_record_is_scanned_beside_something_drawn() -> void:
+	await _trench()
+	var drawn: PackedVector2Array = HalvardTrenchSite.drawn_points()
+	for id: StringName in HalvardTrenchData.ids():
+		var at: Vector2 = HalvardTrenchData.record(id).at
+		var nearest: float = INF
+		for point: Vector2 in drawn: nearest = minf(nearest,point.distance_to(at))
+		assert_lt(nearest,game.research.definition(id).radius,"%s is within scan range of a drawn shape" % id)
+	assert_eq(HalvardTrenchData.record(HalvardTrenchData.ITH_TERRACES).at,HalvardTrenchSite.arch(HalvardTrenchData.ITH_LEDGES[1],0),"the terraces record sits on a drawn arch")
 func test_ith_is_lit_by_the_tier_and_always_drawn_by_shape() -> void:
 	assert_gt(HalvardTrenchSite.lit_windows(StoryState.Tier.LISTENER),HalvardTrenchSite.lit_windows(StoryState.Tier.NEUTRAL))
 	assert_gt(HalvardTrenchSite.lit_windows(StoryState.Tier.NEUTRAL),HalvardTrenchSite.lit_windows(StoryState.Tier.HOSTILE))

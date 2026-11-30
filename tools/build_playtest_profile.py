@@ -3,8 +3,9 @@
 done, debrief claimed, last checkpoint at the Halcyon dock with "Descend to the Drowned Caves" offered.
 Gardens-ready (--target gardens, LG-6): also the Drowned Caves, Furnace Vents and Hollow Plain with the
 requested choices, last checkpoint at the dock with "Descend to the Lumen Gardens" offered. The choices
-set the Resonance tier the gardens read: e.g. sabotage + answer = Listener, sabotage + drive-off =
-Neutral, defend + drive-off = Hostile (with the default bloom and sentinel).
+set the Resonance tier the gardens read. Use --tier listener|neutral|hostile for a preset that lands in
+that tier (tests/python checks each preset against the choice deltas in resources/story); PROFILE.json
+records the tier the build actually produced.
 
 The profile is played, not written by hand. Step 1 runs the CI whole-chapter route
 (tests/fixtures/drive_twilight_expedition.gd) with real controller input. Step 2 continues
@@ -46,6 +47,14 @@ CRYSTAL = {"leave": "zone3-crystal-leave", "take": "zone3-crystal-take", "none":
 DRILL = {"sabotage": "zone4-drill-sabotage", "defend": "zone4-drill-defend"}
 WARDEN = {"answer": "zone5-warden-answer", "drive-off": "zone5-warden-drive-off"}
 TARGETS = ("caves", "gardens")
+# Presets for --tier, with the default bloom (collect, -15) and sentinel (release, +15). Each lands well inside its
+# tier: crystal +-15, drill +-25, Warden +-15. tests/python/test_playtest_profile.py checks them against the .tres
+# deltas, so a rebalance that moves a preset out of its tier fails a test rather than misleading a facilitator.
+TIER_PRESETS = {
+    "listener": {"crystal": "leave", "drill": "sabotage", "warden": "answer"},      # +55
+    "neutral": {"crystal": "leave", "drill": "sabotage", "warden": "drive-off"},    # +25
+    "hostile": {"crystal": "take", "drill": "defend", "warden": "drive-off"},       # -55
+}
 SCHEMA_VERSION = 10
 SCHEMA_FIELDS = 12
 
@@ -203,12 +212,19 @@ def main() -> None:
                         help="the lost outcome is not supported by the scripted route")
     parser.add_argument("--target", choices=TARGETS, default="caves",
                         help="caves (default) or gardens: also play Zones 3 to 5 with the choices below")
-    parser.add_argument("--crystal", choices=sorted(CRYSTAL), default="leave", help="--target gardens only")
-    parser.add_argument("--drill", choices=sorted(DRILL), default="sabotage", help="--target gardens only")
-    parser.add_argument("--warden", choices=sorted(WARDEN), default="answer", help="--target gardens only")
+    parser.add_argument("--tier", choices=sorted(TIER_PRESETS),
+                        help="--target gardens: preset Zone 3 to 5 choices that land in this tier")
+    parser.add_argument("--crystal", choices=sorted(CRYSTAL), help="--target gardens; overrides --tier")
+    parser.add_argument("--drill", choices=sorted(DRILL), help="--target gardens; overrides --tier")
+    parser.add_argument("--warden", choices=sorted(WARDEN), help="--target gardens; overrides --tier")
     parser.add_argument("--out", type=Path, help="default: build/playtest-profiles/<bloom>-<sentinel>[-<crystal>-<drill>-<warden>]")
     args = parser.parse_args()
-    deep = {"crystal": args.crystal, "drill": args.drill, "warden": args.warden} if args.target == "gardens" else None
+    deep = None
+    if args.target == "gardens":
+        deep = dict(TIER_PRESETS[args.tier or "listener"])
+        for key in ("crystal", "drill", "warden"):
+            if getattr(args, key):
+                deep[key] = getattr(args, key)
     out = (args.out or default_out(args.bloom, args.sentinel, deep)).resolve()
     created = not out.exists()
     try:

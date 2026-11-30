@@ -69,9 +69,9 @@ dock with a chosen tier, build a gardens-ready profile (the Zones 3 to 5 part is
 not played with input; `PROFILE.json` records which tier it produced):
 
 ```sh
-python3 tools/build_playtest_profile.py --target gardens --drill sabotage --warden answer     # Listener (+40)
-python3 tools/build_playtest_profile.py --target gardens --drill sabotage --warden drive-off  # Neutral (+10)
-python3 tools/build_playtest_profile.py --target gardens --drill defend --warden drive-off    # Hostile (-40)
+python3 tools/build_playtest_profile.py --target gardens --tier listener   # leave, sabotage, answer: +55
+python3 tools/build_playtest_profile.py --target gardens --tier neutral    # leave, sabotage, drive off: +25
+python3 tools/build_playtest_profile.py --target gardens --tier hostile    # take, defend, drive off: -55
 ```
 
 ## Consistent observation

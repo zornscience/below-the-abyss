@@ -136,3 +136,18 @@ class GardensProfileTests(unittest.TestCase):
         self.assertTrue(str(p.default_out('collect', 'release', DEEP)).endswith('collect-release-leave-sabotage-answer'))
         self.assertTrue(str(p.default_out('collect', 'release')).endswith('collect-release'))
 
+    def test_each_tier_preset_lands_in_its_tier_by_the_real_choice_deltas(self):
+        """The presets are checked against resources/story/*.tres, the data the game uses."""
+        import re
+        deltas = {}
+        for path in (ROOT / 'resources/story').glob('*.tres'):
+            text = path.read_text(encoding='utf-8')
+            found = re.search(r'stable_id = &"([^"]+)"', text)
+            delta = re.search(r'resonance_delta = (-?\d+)', text)
+            if found:
+                deltas[found.group(1)] = int(delta.group(1)) if delta else 0
+        for name, preset in p.TIER_PRESETS.items():
+            chosen = [p.BLOOM['collect'], p.SENTINEL['release'], *p.deep_decisions(preset)]
+            resonance = sum(deltas[d] for d in chosen)
+            self.assertEqual(p.tier(resonance), name, f"{name} preset lands at {resonance}")
+

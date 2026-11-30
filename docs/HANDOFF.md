@@ -25,7 +25,7 @@ Everything here is checked against the repo or marked as unverified.
   (Twilight sonar/discovery wiring). `tools/lint_release_safety.py` enforces it.
 - **Debug-only tests prove nothing about release builds.** Every new wiring needs a `ReleaseSmoke` check
   (`scripts/playtesting/release_smoke.gd`, playtest export only) AND a negative `--break-*-wiring`
-  case that must fail. CI runs all of them (43 negatives as of LG-5).
+  case that must fail. CI runs all of them (44 negatives as of LG-6).
 - **Do not weaken assertions or raise timeouts to pass.** If a behaviour changes on purpose, say so in
   the commit (see the radio id test change).
 - **Wait for the PR's own CI to be green before merging.** PR #43 merged 30 s after a failed run.
@@ -142,7 +142,13 @@ HP-4 finding: the Warden's wait clears on Continue, which restarts the sonar clo
 **Lumen Gardens (Zone 6).** Planned in `docs/design/lumen-gardens-brief.md` as LG-1 to LG-6 (decisions made by
 Claude under delegation, 2026-11-30). It goes past the recommended checkpoint (play Zones 3 to 5 first) at the
 designer's request. The zone reads the saved Resonance tier on arrival. **Decision D invents the Neutral rule**,
-which the Bible leaves open: the graft is offered after one answered light signal. Nothing is built yet.
+which the Bible leaves open: the graft is offered after one answered light signal. **LG-1** adds phase `gardens`, an
+8,000 m fit and the graybox (`docs/testing/lg-1/README.md`). **LG-2** lights the gardens by tier with Vael lights and
+Wick's line (`lg-2`). **LG-3** adds Mara's air pocket (required) and two garden records (`lg-3`). **LG-4** adds Mara's
+three-page account and Sethi's first contact by tier (`lg-4`). **LG-5** adds the hull choice, gated by tier in the save
+gate and the schema (`lg-5`). **LG-6** closes the chapter: a derived gardens debrief with the radio restored and a
+Zone 7 teaser, the descent **on by default** (`-- --no-lumen-gardens` hides it), and `--target gardens` in the profile
+builder (`lg-6`). The chapter is built end to end and **no human has played it**.
 
 **Fixed hazard (2026-11-27, PR #69).** A release export segfaulted when a scene change landed in the same
 frame as deferred UI callbacks (tutorial layout, accessibility reflow, story-read reset, recovery

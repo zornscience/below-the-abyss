@@ -182,6 +182,8 @@ func renew(id: String) -> void:
 	texts.erase(id)
 	sources.erase(id)
 	_previewed.erase(id)
+	# If it was the last preview played, forget that too, or the next delivery keeps its exhausted clock (Codex on #91).
+	if _playing==id: _playing = ""
 	for index: int in range(held.size()-1,-1,-1):
 		if held[index].id==id: held.remove_at(index)
 	remove_message(id)

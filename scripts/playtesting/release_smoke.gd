@@ -841,16 +841,19 @@ func _verify_plain(game: ShelfPrototype) -> bool:
 func _verify_gardens(game: ShelfPrototype) -> bool:
 	var journey: ChapterJourney = game.journey
 	var ui: Node = game.revision.ui
+	# Not set here: the descent must be on by default in this exact export (LG-6).
 	game.revision.ui.show_dock()
 	await get_tree().process_frame
-	if journey.gardens_entry_available() or ui.find_child("GardensDescent",true,false)!=null:
-		push_error("RELEASE_GARDENS_WIRING_FAIL the foundation build is offered without its flag")
-		return false
-	journey.gardens_entry_enabled = true
-	game.revision.ui.show_dock()
-	await get_tree().process_frame
-	if not journey.gardens_unlocked() or ui.find_child("GardensDescent",true,false)==null:
+	if not journey.gardens_entry_available() or not journey.gardens_unlocked() or ui.find_child("GardensDescent",true,false)==null:
 		push_error("RELEASE_GARDENS_WIRING_FAIL entry offer unlocked=%s" % journey.gardens_unlocked())
+		return false
+	journey.gardens_entry_enabled = false
+	game.revision.ui.show_dock()
+	await get_tree().process_frame
+	var hidden: bool = ui.find_child("GardensDescent",true,false)==null
+	journey.gardens_entry_enabled = true
+	if not hidden:
+		push_error("RELEASE_GARDENS_WIRING_FAIL the facilitator flag does not hide the descent")
 		return false
 	await journey.descend_gardens()
 	if OS.get_cmdline_user_args().has("--break-gardens-wiring"): journey.gardens_layout.set_enabled(false)
@@ -885,7 +888,38 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 	if not journey.at_station() or journey.gardens() or journey.gardens_layout.visible or not radio.texts.has("smoke-gardens-okafor"):
 		push_error("RELEASE_GARDENS_WIRING_FAIL anchor return delivered=%s save_status=%s" % [radio.texts.has("smoke-gardens-okafor"),game.saves.status])
 		return false
+	if not await _verify_gardens_debrief(game):
+		return false
 	print("RELEASE_GARDENS_WIRING_PASS")
+	return true
+
+
+## LG-6 in this exact binary: back at Halcyon after the air pocket and the hull decision, the dock offers the gardens
+## debrief; it says Mara is alive, reports the hull that was chosen and the Zone 7 teaser, and writes nothing.
+## Plain statements only: assert() is stripped from exports.
+func _verify_gardens_debrief(game: ShelfPrototype) -> bool:
+	if OS.get_cmdline_user_args().has("--break-gardens-debrief-wiring"): game.journey.gardens_debrief_enabled = false
+	var ui: Node = game.revision.ui
+	game.revision.ui.show_dock()
+	await get_tree().process_frame
+	var button: Button = ui.find_child("GardensDebrief",true,false) as Button
+	if button==null or not game.journey.gardens_debrief_available():
+		push_error("RELEASE_GARDENS_DEBRIEF_WIRING_FAIL dock button enabled=%s" % game.journey.gardens_debrief_enabled)
+		return false
+	var before: String = FileAccess.get_file_as_string(game.saves.store.path)
+	button.pressed.emit()
+	var shown: PackedStringArray = []
+	for node: Node in ui.radio_page.find_children("*","Label",true,false): shown.append((node as Label).text)
+	var text: String = game.journey.gardens_debrief_text()
+	var hull: bool = text.contains("Vael graft") if game.story.has_decision(LumenGardensHull.GRAFT) else text.contains("Tethys pressure hull")
+	if not text.contains("Mara is alive") or not text.contains("not playable in this build") or not hull or ui.find_child("GardensDebriefBack",true,false)==null or not "\n".join(shown).contains(text.substr(0,40)):
+		push_error("RELEASE_GARDENS_DEBRIEF_WIRING_FAIL page hull=%s" % hull)
+		return false
+	(ui.find_child("GardensDebriefBack",true,false) as Button).pressed.emit()
+	if FileAccess.get_file_as_string(game.saves.store.path)!=before:
+		push_error("RELEASE_GARDENS_DEBRIEF_WIRING_FAIL wrote a checkpoint")
+		return false
+	print("RELEASE_GARDENS_DEBRIEF_WIRING_PASS")
 	return true
 
 
@@ -1139,7 +1173,7 @@ func _verify_plain_debrief(game: ShelfPrototype) -> bool:
 	var shown: PackedStringArray = []
 	for node: Node in ui.radio_page.find_children("*","Label",true,false): shown.append((node as Label).text)
 	var text: String = game.journey.plain_debrief_text()
-	if not text.contains("The Lumen Gardens are the next investigation") or not text.contains("let us pass") or ui.find_child("PlainDebriefBack",true,false)==null or not "\n".join(shown).contains(text.substr(0,40)):
+	if not text.contains("descend to the Lumen Gardens") or not text.contains("let us pass") or ui.find_child("PlainDebriefBack",true,false)==null or not "\n".join(shown).contains(text.substr(0,40)):
 		push_error("RELEASE_PLAIN_DEBRIEF_WIRING_FAIL page")
 		return false
 	(ui.find_child("PlainDebriefBack",true,false) as Button).pressed.emit()

@@ -54,16 +54,25 @@ Scanning the drone's data core in the vents and deciding the drill then makes th
 ./below-the-abyss.x86_64 -- --no-hollow-plain
 ```
 
-The switches can be combined to stop at any earlier chapter. The plain debrief's last line mentions a region that is
-not playable (the Lumen Gardens); record any confusion about that.
-
-The Lumen Gardens (Zone 6) are being built. Until LG-6 they are **in development** and hidden in a normal launch. A facilitator can open them after the Warden is decided with:
+Recording Mara's final log in the plain and deciding the Warden then makes the dock offer the Lumen Gardens (Zone 6,
+also unplaytested). To stop a session at the plain, add:
 
 ```sh
-./below-the-abyss.x86_64 -- --lumen-gardens
+./below-the-abyss.x86_64 -- --no-lumen-gardens
 ```
 
-Do not use this switch for an ordinary session.
+The switches can be combined to stop at any earlier chapter. The gardens debrief's last line mentions a region that is
+not playable (the Halvard Trench and Ith); record any confusion about that.
+
+The gardens open differently by Resonance tier (Listener, Neutral, Hostile). To start a participant at the gardens
+dock with a chosen tier, build a gardens-ready profile (the Zones 3 to 5 part is advanced through the game's own code,
+not played with input; `PROFILE.json` records which tier it produced):
+
+```sh
+python3 tools/build_playtest_profile.py --target gardens --drill sabotage --warden answer     # Listener (+40)
+python3 tools/build_playtest_profile.py --target gardens --drill sabotage --warden drive-off  # Neutral (+10)
+python3 tools/build_playtest_profile.py --target gardens --drill defend --warden drive-off    # Hostile (-40)
+```
 
 ## Consistent observation
 

@@ -59,8 +59,11 @@ var gardens_vael: LumenGardensVael
 var gardens_hull: LumenGardensHull
 ## The Resonance tier read on arrival in the gardens (brief decision C). It does not change during the visit.
 var gardens_tier: int = StoryState.Tier.NEUTRAL
-## LG-1 is a foundation build: the gardens are hidden unless a facilitator launches with --lumen-gardens. LG-6 turns it on.
-var gardens_entry_enabled: bool = OS.get_cmdline_user_args().has("--lumen-gardens")
+## The gardens descent is offered at the dock once Mara's final log is recorded and the Warden decided (LG-6). A
+## facilitator can launch with --no-lumen-gardens to hide it, for a session that should stop at the plain.
+var gardens_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-lumen-gardens")
+## Smoke-test seam: the release smoke clears this to prove the gardens debrief is wired.
+var gardens_debrief_enabled: bool = true
 ## The vents descent is offered at the Halcyon dock once Mara's required cave log is recorded (FV-6). A facilitator
 ## can launch with --no-furnace-vents to hide it, for a session that should stop at the caves.
 var vents_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-furnace-vents")
@@ -235,7 +238,7 @@ func plain_debrief_text() -> String:
 	for id: StringName in HollowPlainData.outposts():
 		if scene.research.is_completed(id): outposts += 1
 	parts.append("Archived from the plain: %d of 2 outposts." % outposts)
-	parts.append("Okafor: Whatever Mara followed went deeper still. The Lumen Gardens are the next investigation; that region is not playable in this build.")
+	parts.append("Okafor: Whatever Mara followed went deeper still. Lantern-2 can descend to the Lumen Gardens from the dock.")
 	return "\n\n".join(parts)
 func show_plain_debrief() -> void:
 	if not plain_debrief_available(): return
@@ -263,6 +266,31 @@ static func gardens_arrival_text(tier: int) -> String:
 		StoryState.Tier.LISTENER: return "Wick: The reefs are lighting up as we pass, and the small lights are coming closer. I think they know this vessel."
 		StoryState.Tier.HOSTILE: return "Wick: Every light ahead of us is going out. The small lights are leaving. I think they know what this vessel has done."
 	return "Wick: The gardens are dim. The small lights are keeping their distance. They are watching us."
+## The Halcyon debrief for the gardens: derived, never saved, offered once Mara's air pocket is recorded (LG-6). The
+## radio is back: Okafor hears that Mara is alive. It reports the hull, the Vael as the current tier sees it, the
+## optional records, and the Zone 7 teaser. DRAFT TEXT.
+func gardens_debrief_available() -> bool:
+	return gardens_debrief_enabled and at_station() and gardens_unlocked() and scene.research.is_completed(LumenGardensData.REQUIRED)
+func gardens_debrief_text() -> String:
+	var parts: PackedStringArray = []
+	parts.append("Okafor: Lantern-2, you are back on the radio. Tell me you found her.\n\nWick: Mara is alive. She lives in an air pocket the Vael grew for her, in the gardens at six thousand metres. She is working with them as an interpreter.\n\nOkafor: ...Alive. Thank you. Tell me everything.")
+	if scene.story.has_decision(LumenGardensHull.GRAFT): parts.append("Wick: Lantern-2 carries a Vael graft over her hull. Sethi's people grew it. Mara says it will hold in the trench.")
+	elif LumenGardensHull.tethys_hull(scene.story): parts.append("Wick: Lantern-2 carries the Tethys pressure hull. It is rated for the trench.")
+	else: parts.append("Wick: Lantern-2 still has no hull rated for the trench. Mara is waiting for an answer about that.")
+	match scene.story.tier():
+		StoryState.Tier.LISTENER: parts.append("Wick: The Vael came to meet us. Sethi called this vessel welcome.")
+		StoryState.Tier.HOSTILE: parts.append("Wick: The Vael left when we arrived. I do not think they will come back for us.")
+		_: parts.append("Wick: The Vael watched us from a distance. They have not decided about us yet.")
+	var found: int = 0
+	for id: StringName in [LumenGardensData.TERRACE,LumenGardensData.SEED_DRIFT]:
+		if scene.research.is_completed(id): found += 1
+	parts.append("Archived from the gardens: %d of 2 garden records." % found)
+	parts.append("Okafor: The Heart is at the bottom of the Halvard Trench, under Ith. That is the next investigation; that region is not playable in this build.")
+	return "\n\n".join(parts)
+func show_gardens_debrief() -> void:
+	if not gardens_debrief_available(): return
+	scene.revision.ui.dock_page.hide()
+	scene.revision.ui.show_story_page("HALCYON / THE LUMEN GARDENS",gardens_debrief_text(),"Return to operations",_back_to_dock,&"GardensDebriefBack",_back_to_dock)
 func gardens_guidance() -> String:
 	if gardens_hull.resolved(): return "✓ Lantern-2 has a hull for the trench · the way down is not open in this build · return to the anchor when ready"
 	if gardens_site.is_required_done(): return "✓ Mara's air pocket found · speak with Mara beside the dome about a hull for the trench · the terrace and the seed drift are optional · no radio here"

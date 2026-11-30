@@ -130,7 +130,8 @@ func test_the_debrief_reports_each_warden_outcome_the_outposts_and_the_zone_six_
 	var undecided: String = game.journey.plain_debrief_text()
 	assert_string_contains(undecided,"waiting for an answer")
 	assert_string_contains(undecided,"Archived from the plain: 0 of 2 outposts.")
-	assert_string_contains(undecided,"The Lumen Gardens are the next investigation; that region is not playable in this build.")
+	# Rewritten on purpose in LG-6: the gardens are playable, so the teaser points at the descent.
+	assert_string_contains(undecided,"Lantern-2 can descend to the Lumen Gardens from the dock.")
 	assert_string_contains(undecided,"you are back on the radio")
 	assert_eq(game.saves.transfer_chapter("plain",true),OK)
 	_at_warden()

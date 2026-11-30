@@ -84,3 +84,55 @@ class ProfileTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def gardens_save(crystal='zone3-crystal-leave', drill='zone4-drill-sabotage', warden='zone5-warden-answer', resonance=40):
+    save = dock_save()
+    save['story']['decisions'] += [d for d in (crystal, drill, warden) if d]
+    save['story']['resonance'] = resonance
+    save['progress']['research'] += ['caves-mara-log-one', 'vents-drone-data-core', 'plain-mara-final-log']
+    return save
+
+
+DEEP = {'crystal': 'leave', 'drill': 'sabotage', 'warden': 'answer'}
+
+
+class GardensProfileTests(unittest.TestCase):
+    """LG-6: the gardens-ready target."""
+
+    def test_a_gardens_dock_checkpoint_with_the_requested_choices_is_accepted(self):
+        p.validate_profile(gardens_save(), 'collect', 'release', DEEP)
+        p.validate_profile(gardens_save(crystal=None), 'collect', 'release', dict(DEEP, crystal='none'))
+
+    def test_a_missing_zone_choice_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'zone5-warden-drive-off'):
+            p.validate_profile(gardens_save(), 'collect', 'release', dict(DEEP, warden='drive-off'))
+        with self.assertRaisesRegex(ValueError, 'zone4-drill-defend'):
+            p.validate_profile(gardens_save(), 'collect', 'release', dict(DEEP, drill='defend'))
+
+    def test_a_missing_required_record_is_rejected(self):
+        save = gardens_save()
+        save['progress']['research'].remove('plain-mara-final-log')
+        with self.assertRaisesRegex(ValueError, 'plain-mara-final-log'):
+            p.validate_profile(save, 'collect', 'release', DEEP)
+
+    def test_an_unrequested_crystal_decision_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'no crystal decision'):
+            p.validate_profile(gardens_save(), 'collect', 'release', dict(DEEP, crystal='none'))
+
+    def test_tiers_match_the_story_bible(self):
+        self.assertEqual(p.tier(40), 'listener')
+        self.assertEqual(p.tier(39), 'neutral')
+        self.assertEqual(p.tier(-39), 'neutral')
+        self.assertEqual(p.tier(-40), 'hostile')
+
+    def test_the_manifest_says_how_zones_3_to_5_were_reached(self):
+        details = p.manifest(gardens_save(resonance=-40), 'collect', 'release', 'abc', dict(DEEP, drill='defend', warden='drive-off'))
+        self.assertEqual(details['tier'], 'hostile')
+        self.assertIn('not simulated controller input', details['zones_3_to_5'])
+        self.assertNotIn('tier', p.manifest(dock_save(), 'collect', 'release', 'abc'))
+
+    def test_the_default_output_names_the_choices(self):
+        self.assertTrue(str(p.default_out('collect', 'release', DEEP)).endswith('collect-release-leave-sabotage-answer'))
+        self.assertTrue(str(p.default_out('collect', 'release')).endswith('collect-release'))
+

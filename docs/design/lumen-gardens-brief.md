@@ -2,9 +2,9 @@
 
 **Status: decisions made by Claude on 2026-11-30 under the designer's delegation ("Decide for me and build
 the rest of the game", then "Continue with the next part" after Zone 5). The designer can overturn any of them.
-Nothing is built yet; no human has played Zones 3 to 5.** This again goes past the recommended checkpoint (play
-Zones 3 to 5 first) at the designer's request. Each numbered issue becomes one PR, merged in order. All numbers
-live in Resources.
+LG-1 to LG-6 are built (evidence in `docs/testing/lg-1/` to `lg-6/`); no human has played Zones 3 to 6.** This again
+goes past the recommended checkpoint (play Zones 3 to 5 first) at the designer's request. Each numbered issue became
+one PR, merged in order. All numbers live in Resources.
 
 ## 1. Canon taken from the Bible (pages 3, 4, 7 and 9)
 

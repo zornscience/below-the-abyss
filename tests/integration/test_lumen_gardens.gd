@@ -115,14 +115,16 @@ func test_descent_is_refused_from_the_field_and_without_a_full_restock() -> void
 	assert_eq(game.saves.transfer_chapter("gardens",false),ERR_UNAVAILABLE,"arrival is fully supplied")
 	assert_eq(game.saves.transfer_chapter("plain",true),OK)
 	assert_eq(game.saves.transfer_chapter("gardens",true),ERR_UNAVAILABLE,"only from Halcyon")
-func test_the_dock_hides_the_descent_unless_the_foundation_flag_is_set() -> void:
+## Rewritten on purpose in LG-6: the descent was hidden behind a foundation flag, and is now on by default.
+func test_the_dock_offers_the_descent_by_default_and_the_facilitator_flag_hides_it() -> void:
 	await _finish_plain()
-	assert_false(game.journey.gardens_entry_available(),"hidden in a normal launch until LG-6")
+	assert_true(game.journey.gardens_entry_available(),"offered in a normal launch")
 	game.revision.ui.show_dock()
-	assert_null(game.revision.ui.find_child("GardensDescent",true,false))
-	game.journey.gardens_entry_enabled = true
+	assert_not_null(game.revision.ui.find_child("GardensDescent",true,false))
+	game.journey.gardens_entry_enabled = false
 	game.revision.ui.show_dock()
-	assert_not_null(game.revision.ui.find_child("GardensDescent",true,false),"--lumen-gardens offers it")
+	await get_tree().process_frame  # the rebuilt dock frees its old buttons at the end of the frame
+	assert_null(game.revision.ui.find_child("GardensDescent",true,false),"--no-lumen-gardens hides it")
 # ---------------------------------------------------------------- phase and save
 func test_descent_commits_a_valid_gardens_checkpoint_pressure_fit_and_region() -> void:
 	await _finish_plain()

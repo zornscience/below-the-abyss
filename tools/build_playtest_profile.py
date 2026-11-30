@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
-"""Build a caves-ready playtest profile: Sunlit and Twilight done, debrief claimed, last
-checkpoint at the Halcyon dock with "Descend to the Drowned Caves" offered.
+"""Build a caves-ready or gardens-ready playtest profile. Caves-ready (default): Sunlit and Twilight
+done, debrief claimed, last checkpoint at the Halcyon dock with "Descend to the Drowned Caves" offered.
+Gardens-ready (--target gardens, LG-6): also the Drowned Caves, Furnace Vents and Hollow Plain with the
+requested choices, last checkpoint at the dock with "Descend to the Lumen Gardens" offered. The choices
+set the Resonance tier the gardens read: e.g. sabotage + answer = Listener, sabotage + drive-off =
+Neutral, defend + drive-off = Hostile (with the default bloom and sentinel).
 
 The profile is played, not written by hand. Step 1 runs the CI whole-chapter route
 (tests/fixtures/drive_twilight_expedition.gd) with real controller input. Step 2 continues
 from its Twilight checkpoint on the game's default save paths and returns to Halcyon at the
 tether (tests/fixtures/finish_playtest_profile.gd). The result is the save the real game wrote.
+For --target gardens, step 3 (tests/fixtures/advance_playtest_profile.gd) continues through Zones 3 to 5
+through the game's own code paths (transfers, the real scanner, story choices through the real save
+gate), NOT with simulated controller input: no input driver exists for those zones. PROFILE.json says so.
 
 Output layout matches docs/playtesting/recovery_playtest.md, so OUT replaces the hand-played
 recovery-template folder:
@@ -35,12 +42,30 @@ SAVE = USER_DIR / "saves/expedition.json"
 DRIVER_PROFILE = "playtest-profile"
 BLOOM = {"collect": "zone1-light-bloom-collect", "observe": "zone1-light-bloom-observe"}
 SENTINEL = {"release": "zone2-sentinel-release", "capture": "zone2-sentinel-capture"}
+CRYSTAL = {"leave": "zone3-crystal-leave", "take": "zone3-crystal-take", "none": None}
+DRILL = {"sabotage": "zone4-drill-sabotage", "defend": "zone4-drill-defend"}
+WARDEN = {"answer": "zone5-warden-answer", "drive-off": "zone5-warden-drive-off"}
+TARGETS = ("caves", "gardens")
 SCHEMA_VERSION = 10
 SCHEMA_FIELDS = 12
 
 
-def default_out(bloom: str, sentinel: str) -> Path:
-    return ROOT / "build/playtest-profiles" / f"{bloom}-{sentinel}"
+def default_out(bloom: str, sentinel: str, deep: dict | None = None) -> Path:
+    name = f"{bloom}-{sentinel}"
+    if deep:
+        name += f"-{deep['crystal']}-{deep['drill']}-{deep['warden']}"
+    return ROOT / "build/playtest-profiles" / name
+
+
+def tier(resonance: int) -> str:
+    """The Story Bible's tiers, as StoryState.tier_for()."""
+    return "listener" if resonance >= 40 else ("hostile" if resonance <= -40 else "neutral")
+
+
+def deep_decisions(deep: dict | None) -> list[str]:
+    if not deep:
+        return []
+    return [d for d in (CRYSTAL[deep["crystal"]], DRILL[deep["drill"]], WARDEN[deep["warden"]]) if d]
 
 
 def xdg(base: Path) -> dict:
@@ -50,7 +75,7 @@ def xdg(base: Path) -> dict:
     return env
 
 
-def validate_profile(save: dict, bloom: str, sentinel: str) -> None:
+def validate_profile(save: dict, bloom: str, sentinel: str, deep: dict | None = None) -> None:
     """Raise ValueError unless the save is a dock checkpoint holding the requested choices."""
     if save.get("schema_version") != SCHEMA_VERSION or len(save) != SCHEMA_FIELDS:
         raise ValueError(f"expected schema {SCHEMA_VERSION} with {SCHEMA_FIELDS} fields, got "
@@ -58,17 +83,25 @@ def validate_profile(save: dict, bloom: str, sentinel: str) -> None:
     if save.get("journey", {}).get("phase") != "refit":
         raise ValueError(f"last checkpoint is not at the Halcyon dock: {save.get('journey')}")
     decisions = save.get("story", {}).get("decisions", [])
-    for wanted in (BLOOM[bloom], SENTINEL[sentinel]):
+    for wanted in (BLOOM[bloom], SENTINEL[sentinel], *deep_decisions(deep)):
         if wanted not in decisions:
             raise ValueError(f"missing story decision {wanted}: {decisions}")
     awards = save.get("prototype", {}).get("campaign", {}).get("awards", [])
     if "twilight-expedition" not in awards:
         raise ValueError(f"Twilight debrief allowance not claimed: {awards}")
+    if deep:
+        research = save.get("progress", {}).get("research", [])
+        for record in ("caves-mara-log-one", "vents-drone-data-core", "plain-mara-final-log"):
+            if record not in research:
+                raise ValueError(f"gardens-ready profile is missing {record}: {research}")
+        crystals = {d for d in CRYSTAL.values() if d} & set(decisions)
+        if deep["crystal"] == "none" and crystals:
+            raise ValueError(f"no crystal decision was requested, found {sorted(crystals)}")
 
 
-def manifest(save: dict, bloom: str, sentinel: str, commit: str) -> dict:
+def manifest(save: dict, bloom: str, sentinel: str, commit: str, deep: dict | None = None) -> dict:
     ranks = save["prototype"]["campaign"]["ranks"]
-    return {
+    details = {
         "built_by": "tools/build_playtest_profile.py (scripted controller input, not human play)",
         "source_commit": commit,
         "bloom": bloom,
@@ -78,6 +111,13 @@ def manifest(save: dict, bloom: str, sentinel: str, commit: str) -> dict:
         "region_id": save.get("region_id"),
         "journey": save.get("journey"),
     }
+    if deep:
+        resonance = int(save.get("story", {}).get("resonance", 0))
+        details.update(target="gardens", crystal=deep["crystal"], drill=deep["drill"], warden=deep["warden"],
+                       resonance=resonance, tier=tier(resonance),
+                       zones_3_to_5="advanced through the game's own code paths (transfers, real scanner, "
+                                    "story choices through the save gate), not simulated controller input")
+    return details
 
 
 def run(name: str, arguments: list, env: dict, token: str, timeout: int) -> str:
@@ -108,7 +148,7 @@ def commit() -> str:
     return head.stdout.strip() + ("-dirty" if dirty.stdout.strip() else "")
 
 
-def build(bloom: str, sentinel: str, out: Path) -> dict:
+def build(bloom: str, sentinel: str, out: Path, deep: dict | None = None) -> dict:
     if out.exists() and any(out.iterdir()):
         raise RuntimeError(f"{out} is not empty. Choose another --out or remove it first.")
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -126,6 +166,12 @@ def build(bloom: str, sentinel: str, out: Path) -> dict:
     run("profile-dock", ["--fixed-fps", "60", "--script",
                          "res://tests/fixtures/finish_playtest_profile.gd", "--quit-after", "36000"],
         xdg(out), "PLAYTEST_PROFILE_DOCK_PASS", timeout=300)
+    if deep:
+        run("profile-advance", ["--fixed-fps", "60", "--script",
+                                "res://tests/fixtures/advance_playtest_profile.gd", "--quit-after", "36000",
+                                "--", f"--crystal={deep['crystal']}", f"--drill={deep['drill']}",
+                                f"--warden={deep['warden']}"],
+            xdg(out), "PLAYTEST_PROFILE_GARDENS_PASS", timeout=300)
     # Keep only what a release build reads for the campaign. Settings stay at first-run defaults.
     user = out / "data" / USER_DIR
     (user / "settings.json").unlink(missing_ok=True)
@@ -134,16 +180,18 @@ def build(bloom: str, sentinel: str, out: Path) -> dict:
         shutil.rmtree(out / folder, ignore_errors=True)
         (out / folder).mkdir()
     save = json.loads((out / "data" / SAVE).read_text(encoding="utf-8"))
-    validate_profile(save, bloom, sentinel)
+    validate_profile(save, bloom, sentinel, deep)
     # A fresh launch on a throwaway copy, as a facilitator would check it. The template is untouched.
     with tempfile.TemporaryDirectory(prefix="bta-profile-check-") as scratch:
         copy = Path(scratch) / "copy"
         shutil.copytree(out, copy)
+        fixture = "advance_playtest_profile.gd" if deep else "finish_playtest_profile.gd"
+        token = "PLAYTEST_PROFILE_GARDENS_CHECK_PASS" if deep else "PLAYTEST_PROFILE_CHECK_PASS"
         run("profile-check", ["--fixed-fps", "60", "--script",
-                              "res://tests/fixtures/finish_playtest_profile.gd", "--quit-after",
+                              f"res://tests/fixtures/{fixture}", "--quit-after",
                               "36000", "--", "--check"],
-            xdg(copy), "PLAYTEST_PROFILE_CHECK_PASS", timeout=300)
-    details = manifest(save, bloom, sentinel, commit())
+            xdg(copy), token, timeout=300)
+    details = manifest(save, bloom, sentinel, commit(), deep)
     (out / "PROFILE.json").write_text(json.dumps(details, indent=2) + "\n", encoding="utf-8")
     return details
 
@@ -153,19 +201,25 @@ def main() -> None:
     parser.add_argument("--bloom", choices=sorted(BLOOM), default="collect")
     parser.add_argument("--sentinel", choices=sorted(SENTINEL), default="release",
                         help="the lost outcome is not supported by the scripted route")
-    parser.add_argument("--out", type=Path, help="default: build/playtest-profiles/<bloom>-<sentinel>")
+    parser.add_argument("--target", choices=TARGETS, default="caves",
+                        help="caves (default) or gardens: also play Zones 3 to 5 with the choices below")
+    parser.add_argument("--crystal", choices=sorted(CRYSTAL), default="leave", help="--target gardens only")
+    parser.add_argument("--drill", choices=sorted(DRILL), default="sabotage", help="--target gardens only")
+    parser.add_argument("--warden", choices=sorted(WARDEN), default="answer", help="--target gardens only")
+    parser.add_argument("--out", type=Path, help="default: build/playtest-profiles/<bloom>-<sentinel>[-<crystal>-<drill>-<warden>]")
     args = parser.parse_args()
-    out = (args.out or default_out(args.bloom, args.sentinel)).resolve()
+    deep = {"crystal": args.crystal, "drill": args.drill, "warden": args.warden} if args.target == "gardens" else None
+    out = (args.out or default_out(args.bloom, args.sentinel, deep)).resolve()
     created = not out.exists()
     try:
-        details = build(args.bloom, args.sentinel, out)
+        details = build(args.bloom, args.sentinel, out, deep)
     except (OSError, RuntimeError, ValueError, KeyError) as error:
         if created:
             shutil.rmtree(out, ignore_errors=True)
         print(f"FAIL: {error}", file=sys.stderr)
         raise SystemExit(1)
     print(json.dumps(details, indent=2))
-    print(f"PASS: caves-ready profile at {out}")
+    print(f"PASS: {args.target}-ready profile at {out}" + (f" (tier {details['tier']})" if deep else ""))
 
 
 if __name__ == "__main__":

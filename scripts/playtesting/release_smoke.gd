@@ -874,6 +874,8 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 		return false
 	if not await _verify_gardens_site(game):
 		return false
+	if not _verify_gardens_vael(game):
+		return false
 	vessel.global_position = LumenGardensLayout.SPAWN
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)
@@ -882,6 +884,40 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_GARDENS_WIRING_FAIL anchor return delivered=%s save_status=%s" % [radio.texts.has("smoke-gardens-okafor"),game.saves.status])
 		return false
 	print("RELEASE_GARDENS_WIRING_PASS")
+	return true
+
+
+## LG-4 in this exact binary: beside the dome after the air pocket is recorded, the interact path opens Mara's account
+## through its three real pages, starting with the tier's opening line, and writes nothing; Sethi is configured for
+## the held tier and Wick names first contact. Plain statements only: assert() is stripped from exports.
+func _verify_gardens_vael(game: ShelfPrototype) -> bool:
+	var vael: LumenGardensVael = game.journey.gardens_vael
+	if OS.get_cmdline_user_args().has("--break-gardens-vael-wiring"): vael.set_enabled(false)
+	var vessel: SubmarineController = game.submarine
+	vessel.global_position = LumenGardensData.DOME_AT+Vector2(-420,60)
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(false)
+	var before: String = FileAccess.get_file_as_string(game.saves.store.path)
+	var ui: Node = game.revision.ui
+	var tier: int = game.journey.gardens_tier
+	if not vael.interact() or ui.find_child("MaraPage0",true,false)==null:
+		push_error("RELEASE_GARDENS_VAEL_WIRING_FAIL page enabled=%s near=%s" % [vael.enabled,vael.near_mara()])
+		return false
+	var shown: PackedStringArray = []
+	for node: Node in ui.radio_page.find_children("*","Label",true,false): shown.append((node as Label).text)
+	var opened: bool = "\n".join(shown).contains(LumenGardensVael.opening(tier))
+	(ui.find_child("MaraPage0",true,false) as Button).pressed.emit()
+	var second: bool = ui.find_child("MaraPage1",true,false)!=null
+	if second: (ui.find_child("MaraPage1",true,false) as Button).pressed.emit()
+	var third: bool = ui.find_child("MaraPage2",true,false)!=null
+	if third: (ui.find_child("MaraPage2",true,false) as Button).pressed.emit()
+	vessel.set_simulation_enabled(false)
+	vael.step(0.1)
+	var contact: bool = vael.contacted and String(ui.notifications.texts.get("gardens-sethi",""))==LumenGardensVael.sethi_line(tier) and vael.behaviour()==[&"leave",&"signal",&"approach"][tier]
+	if not opened or not second or not third or not contact or FileAccess.get_file_as_string(game.saves.store.path)!=before:
+		push_error("RELEASE_GARDENS_VAEL_WIRING_FAIL opened=%s pages=%s/%s contact=%s" % [opened,second,third,contact])
+		return false
+	print("RELEASE_GARDENS_VAEL_WIRING_PASS")
 	return true
 
 

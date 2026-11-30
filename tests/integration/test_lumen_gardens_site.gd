@@ -156,3 +156,16 @@ func test_the_records_survive_continue_and_award_nothing() -> void:
 	assert_true(game.journey.gardens_site.is_required_done())
 	assert_eq(game.journey.gardens_site.entries().size(),1)
 	await wait_physics_frames(1)
+## Codex on #89: the optional sites had no drawn marker, so they could not be found by sight or sonar.
+func test_every_record_has_a_drawn_marker_the_darkness_can_reveal() -> void:
+	await _gardens()
+	var markers: Dictionary[StringName,Vector2] = LumenGardensSite.markers()
+	assert_eq(markers.size(),LumenGardensData.ids().size(),"one marker per record")
+	for id: StringName in LumenGardensData.ids():
+		assert_true(markers.has(id),"%s has a marker" % id)
+		assert_true(Rect2(LumenGardensLayout.CAMERA).has_point(markers.get(id,Vector2.INF)),"%s is drawn inside the gardens" % id)
+	var site: LumenGardensSite = game.journey.gardens_site
+	assert_true(site.visible)
+	assert_true(game.journey.gardens_layout.is_ancestor_of(site),"drawn in the region the sonar darkness covers")
+	game.journey.visibility._process(0.0)
+	assert_eq(game.journey.visibility.source(),game.journey.gardens_layout)

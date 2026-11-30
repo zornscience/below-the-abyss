@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TwilightVisibilityProfile" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/visuals/twilight_visibility_profile.gd" id="1"]
+[resource]
+script = ExtResource("1")
+ambient = 0.3
+reduced_ambient = 0.5
+passive_radius = 90.0
+safety_radius = 150.0
+headlight_range = 450.0
+reveal_seconds = 5.5

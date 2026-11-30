@@ -15,6 +15,8 @@ const CAVES_RESOURCES: SubmarineResourceConfig = preload("res://resources/balanc
 const VENTS_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/furnace_vents_resources.tres")
 ## HP-2: the plain's own rates. Darkness, not air, is its pressure, so oxygen sits just above Twilight's.
 const PLAIN_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/hollow_plain_resources.tres")
+## LG-2: warm water, so oxygen drains a little slower than on the plain.
+const GARDENS_RESOURCES: SubmarineResourceConfig = preload("res://resources/balance/lumen_gardens_resources.tres")
 var scene: ShelfPrototype
 var tunnels: TwilightTunnels
 var habitat: TwilightHabitat
@@ -51,6 +53,9 @@ var plain_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-hollow-
 ## Smoke-test seam: the release smoke clears this to prove the debrief button is the debrief's only way in.
 var plain_debrief_enabled: bool = true
 var gardens_layout: LumenGardensLayout
+var gardens_lights: LumenGardensLights
+## The Resonance tier read on arrival in the gardens (brief decision C). It does not change during the visit.
+var gardens_tier: int = StoryState.Tier.NEUTRAL
 ## LG-1 is a foundation build: the gardens are hidden unless a facilitator launches with --lumen-gardens. LG-6 turns it on.
 var gardens_entry_enabled: bool = OS.get_cmdline_user_args().has("--lumen-gardens")
 ## The vents descent is offered at the Halcyon dock once Mara's required cave log is recorded (FV-6). A facilitator
@@ -78,7 +83,7 @@ func setup(game: ShelfPrototype) -> void:
 	set_physics_process(false)
 	var title: Label = scene.route_menu.find_child("Title",true,false) as Label
 	_pause_title = title.text if title!=null else "EXPEDITION / PAUSED"
-	assert(PRESSURE_FIT.is_valid() and CAVES_PRESSURE_FIT.is_valid() and VENTS_PRESSURE_FIT.is_valid() and PLAIN_PRESSURE_FIT.is_valid() and GARDENS_PRESSURE_FIT.is_valid() and CAVES_RESOURCES.is_valid() and VENTS_RESOURCES.is_valid() and PLAIN_RESOURCES.is_valid())
+	assert(PRESSURE_FIT.is_valid() and CAVES_PRESSURE_FIT.is_valid() and VENTS_PRESSURE_FIT.is_valid() and PLAIN_PRESSURE_FIT.is_valid() and GARDENS_PRESSURE_FIT.is_valid() and CAVES_RESOURCES.is_valid() and VENTS_RESOURCES.is_valid() and PLAIN_RESOURCES.is_valid() and GARDENS_RESOURCES.is_valid())
 	layout = TwilightShelfLayout.new()
 	scene.region.add_child(layout)
 	layout.configure(scene.chapter.dressing.rocks._paint)
@@ -94,6 +99,9 @@ func setup(game: ShelfPrototype) -> void:
 	gardens_layout = LumenGardensLayout.new()
 	scene.region.add_child(gardens_layout)
 	gardens_layout.configure(scene.chapter.dressing.rocks._paint)
+	gardens_lights = LumenGardensLights.new()
+	gardens_layout.add_child(gardens_lights)
+	gardens_lights.setup(scene)
 	vents_field = FurnaceVentsField.new()
 	vents_layout.add_child(vents_field)
 	vents_field.setup(scene)
@@ -237,6 +245,12 @@ func gardens_unlocked() -> bool:
 	return plain_unlocked() and scene.research.is_completed(HollowPlainData.REQUIRED) and scene.story.resolved(HollowPlainWarden.ENCOUNTER)
 func gardens_entry_available() -> bool:
 	return gardens_entry_enabled and at_station() and gardens_unlocked()
+## What Wick says on arrival, by the tier read on arrival: the cue that is not light alone (LG-2). DRAFT TEXT.
+static func gardens_arrival_text(tier: int) -> String:
+	match tier:
+		StoryState.Tier.LISTENER: return "Wick: The reefs are lighting up as we pass, and the small lights are coming closer. I think they know this vessel."
+		StoryState.Tier.HOSTILE: return "Wick: Every light ahead of us is going out. The small lights are leaving. I think they know what this vessel has done."
+	return "Wick: The gardens are dim. The small lights are keeping their distance. They are watching us."
 func gardens_guidance() -> String:
 	return "◇ Foundation build · the gardens run east from the anchor · no objectives yet · no radio here · return to the anchor for Halcyon"
 func offer_gardens() -> void:
@@ -383,7 +397,8 @@ func resume_expedition() -> void:
 	await _transfer("twilight",false)
 func _arrival_notice(phase: String) -> void:
 	if phase=="gardens":
-		scene.revision.ui.notifications.enqueue("gardens-arrival","Lantern-2 is at the gardens anchor, deeper than any human vessel has been. The water is warmer than it should be. This build has no objectives here yet. There is no radio contact with Halcyon. The anchor returns to Halcyon.","Wick")
+		scene.revision.ui.notifications.enqueue("gardens-tier",gardens_arrival_text(gardens_tier),"Wick")
+		scene.revision.ui.notifications.enqueue("gardens-arrival","Lantern-2 is at the gardens anchor, deeper than any human vessel has been. The water is warmer than it should be. There is no radio contact with Halcyon. This build has no objectives here yet. The anchor returns to Halcyon.","Wick")
 		return
 	if phase=="plain":
 		scene.revision.ui.notifications.enqueue("plain-radio-lost","Wick: Okafor's last transmission broke up at the anchor: \"...hear you, Lantern-2, we're losing the...\" Nothing since. From here it is just us.","Wick")
@@ -431,6 +446,10 @@ func prepare(value: Dictionary) -> void:
 	plain_site.set_enabled(plain())
 	plain_warden.set_enabled(plain())
 	gardens_layout.set_enabled(gardens())
+	if gardens():
+		gardens_tier = scene.story.tier()
+		gardens_lights.configure(gardens_tier)
+	gardens_lights.set_enabled(gardens())
 	# Radio silence from Zone 5 on (gardens brief decision G): hold Halcyon voices; deliver what was held at the dock.
 	if plain() or gardens(): scene.revision.ui.notifications.hold = func(source: String) -> bool: return source not in PLAIN_VOICES
 	elif scene.revision.ui.notifications.hold.is_valid(): scene.revision.ui.notifications.release_held()
@@ -448,7 +467,7 @@ func prepare(value: Dictionary) -> void:
 	hunt.set_enabled(active())
 	expedition.set_enabled(active())
 	var pools: SubmarineResourceSystem = scene.submarine.resource_system
-	var profile: SubmarineResourceConfig = CAVES_RESOURCES if caves() else (VENTS_RESOURCES if vents() else (PLAIN_RESOURCES if plain() or gardens() else (preload("res://resources/balance/twilight_resources.tres") if active() else _shallow_resources)))
+	var profile: SubmarineResourceConfig = CAVES_RESOURCES if caves() else (VENTS_RESOURCES if vents() else (PLAIN_RESOURCES if plain() else (GARDENS_RESOURCES if gardens() else (preload("res://resources/balance/twilight_resources.tres") if active() else _shallow_resources))))
 	if pools.configuration!=profile:
 		var battery: float = pools.battery
 		var oxygen: float = pools.oxygen

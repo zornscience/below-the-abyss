@@ -870,6 +870,8 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 	if not journey.gardens() or vessel.damage_system.get_maximum_depth_m()!=expected_rating or not solid or not open or not region or decoded!=OK or not silent:
 		push_error("RELEASE_GARDENS_WIRING_FAIL region gardens=%s rating=%s solid=%s open=%s saved=%s decoded=%s silent=%s" % [journey.gardens(),vessel.damage_system.get_maximum_depth_m(),solid,open,region,error_string(decoded),silent])
 		return false
+	if not _verify_gardens_light(game):
+		return false
 	vessel.global_position = LumenGardensLayout.SPAWN
 	vessel.velocity = Vector2.ZERO
 	vessel.set_simulation_enabled(false)
@@ -878,6 +880,27 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_GARDENS_WIRING_FAIL anchor return delivered=%s save_status=%s" % [radio.texts.has("smoke-gardens-okafor"),game.saves.status])
 		return false
 	print("RELEASE_GARDENS_WIRING_PASS")
+	return true
+
+
+## LG-2 in this exact binary: on arrival the gardens read the saved Resonance tier, the darkness covers them with that
+## tier's profile and outlines, the Vael lights behave for that tier, Wick names it, and the gardens run on their own
+## rates. Plain statements only: assert() is stripped from exports.
+func _verify_gardens_light(game: ShelfPrototype) -> bool:
+	var view: TwilightVisibility = game.journey.visibility
+	if OS.get_cmdline_user_args().has("--break-gardens-light-wiring"): view.gardens_enabled = false
+	var vessel: SubmarineController = game.submarine
+	vessel.global_position = LumenGardensLayout.SPAWN
+	view._process(0.0)
+	var tier: int = game.story.tier()
+	var lights: LumenGardensLights = game.journey.gardens_lights
+	var expected: StringName = [&"scatter",&"keep_distance",&"approach"][tier]
+	var outlines: bool = view.contours.get_child_count()>=game.journey.gardens_layout.bodies.size()
+	var named: bool = String(game.revision.ui.notifications.texts.get("gardens-tier",""))==ChapterJourney.gardens_arrival_text(tier)
+	if game.journey.gardens_tier!=tier or not view.covers() or view.source()!=game.journey.gardens_layout or view.profile!=TwilightVisibility.GARDENS_PROFILES[tier] or not view.veil.visible or not outlines or not lights.visible or lights.behaviour()!=expected or not named or vessel.resource_system.configuration!=ChapterJourney.GARDENS_RESOURCES:
+		push_error("RELEASE_GARDENS_LIGHT_WIRING_FAIL tier=%d held=%d covers=%s outlines=%s lights=%s named=%s rates=%s" % [tier,game.journey.gardens_tier,view.covers(),outlines,lights.behaviour(),named,vessel.resource_system.configuration==ChapterJourney.GARDENS_RESOURCES])
+		return false
+	print("RELEASE_GARDENS_LIGHT_WIRING_PASS")
 	return true
 
 

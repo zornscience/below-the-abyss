@@ -46,6 +46,8 @@ static func markers() -> Dictionary[StringName,Vector2]:
 func _scan_gate(id: StringName) -> Error:
 	if not HalvardTrenchData.knows(id): return _previous_gate.call(id) if _previous_gate.is_valid() else OK
 	if not enabled or not scene.submarine.scanner._in_range(id): return ERR_UNAVAILABLE
+	# HT-4: Crane's sub can be recorded only once it has parked on the floor.
+	if id==HalvardTrenchData.CRANE_SUB and (journey.trench_tethys==null or not journey.trench_tethys.crane_parked()): return ERR_UNAVAILABLE
 	var proposed: Array[StringName] = scene.research.completed_ids()
 	proposed.append(id)
 	return scene.saves.commit_research_checkpoint(proposed)

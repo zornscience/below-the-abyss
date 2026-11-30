@@ -902,7 +902,7 @@ func _verify_gardens(game: ShelfPrototype) -> bool:
 func _verify_trench_site(game: ShelfPrototype) -> bool:
 	var site: HalvardTrenchSite = game.journey.trench_site
 	if OS.get_cmdline_user_args().has("--break-trench-site-wiring"): site.set_enabled(false)
-	var live: bool = site.enabled and HalvardTrenchData.ids().size()==3
+	var live: bool = site.enabled and HalvardTrenchData.ids().size()==4
 	for id: StringName in HalvardTrenchData.ids():
 		var target: ScientificScanTarget = game.region.get_node_or_null(String(id)) as ScientificScanTarget
 		live = live and game.research.definition(id)!=null and target!=null and target.scan_enabled
@@ -927,6 +927,55 @@ func _verify_trench_site(game: ShelfPrototype) -> bool:
 		return false
 	vessel.global_position = HalvardTrenchLayout.SPAWN
 	print("RELEASE_TRENCH_SITE_WIRING_PASS")
+	return true
+
+
+## HT-4 in this exact binary: the Tethys drones take the route the hull gives them (waiting at the anchor with the
+## beacon, following from above past 9,000 m without it) and Wick says which; past 9,200 m Crane's line reaches
+## Lantern-2 through the radio silence on the hydrophone, her sub parks on the floor, and only then can it be recorded,
+## in a checkpoint the schema accepts. Plain statements only: assert() is stripped from exports.
+func _verify_trench_tethys(game: ShelfPrototype) -> bool:
+	var tethys: HalvardTrenchTethys = game.journey.trench_tethys
+	if OS.get_cmdline_user_args().has("--break-trench-tethys-wiring"): tethys.set_enabled(false)
+	var route: StringName = HalvardTrenchTethys.route_for(game.story)
+	var beacon: bool = route==&"beacon"
+	var radio: RadioNotifications = game.revision.ui.notifications
+	var arrival: bool = tethys.enabled and tethys.route==route and tethys.drones.enabled==beacon and tethys.drones.actors.size()==HalvardTrenchTethys.PROFILES.size()
+	var vessel: SubmarineController = game.submarine
+	# At the floor beside Crane's parking place: passing 9,000 m and 9,200 m on the way, in real frames.
+	vessel.global_position = HalvardTrenchData.CRANE_PARK-Vector2(90,0)
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(true)
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	if vessel.scanner.request_scan(HalvardTrenchData.CRANE_SUB)==OK: vessel.scanner.advance(5.0)
+	vessel.set_simulation_enabled(false)
+	# The scanner reports OK when the completion gate refuses, so the record is what counts. Reduced motion parks her
+	# at once; otherwise nothing can be recorded before she arrives.
+	var early: bool = game.research.is_completed(HalvardTrenchData.CRANE_SUB)
+	var gated: bool = early==tethys.crane_parked()
+	var line: String = HalvardTrenchTethys.LINE_BEACON if beacon else HalvardTrenchTethys.LINE_BEHIND
+	var followed: bool = tethys.drones.enabled and String(radio.texts.get("trench-tethys-arrival",""))==line
+	var crane: bool = tethys.crane_t>=0.0 and String(radio.sources.get("trench-crane",""))==HalvardTrenchTethys.CRANE_SOURCE and String(radio.texts.get("trench-crane",""))==HalvardTrenchTethys.LINE_CRANE
+	if not arrival or not followed or not crane or not gated:
+		push_error("RELEASE_TRENCH_TETHYS_WIRING_FAIL arrival=%s followed=%s crane=%s early=%s route=%s" % [arrival,followed,crane,early,route])
+		return false
+	tethys.step(HalvardTrenchTethys.CRANE_SECONDS)
+	vessel.global_position = HalvardTrenchData.CRANE_PARK-Vector2(90,0)
+	vessel.velocity = Vector2.ZERO
+	vessel.set_simulation_enabled(true)
+	await get_tree().physics_frame
+	var requested: Error = OK if game.research.is_completed(HalvardTrenchData.CRANE_SUB) else vessel.scanner.request_scan(HalvardTrenchData.CRANE_SUB)
+	var advanced: Error = OK if game.research.is_completed(HalvardTrenchData.CRANE_SUB) else vessel.scanner.advance(5.0)
+	vessel.set_simulation_enabled(false)
+	var stored: Variant = JSON.parse_string(FileAccess.get_file_as_string(game.saves.store.path))
+	var decoded: Error = ExpeditionSchema.decode(stored.duplicate(true)).error if stored is Dictionary else ERR_INVALID_DATA
+	var saved: bool = stored is Dictionary and String(HalvardTrenchData.CRANE_SUB) in stored.progress.research
+	if not tethys.crane_parked() or not radio.texts.has("trench-crane-parked") or requested!=OK or advanced!=OK or not saved or decoded!=OK:
+		push_error("RELEASE_TRENCH_TETHYS_WIRING_FAIL crane parked=%s requested=%s saved=%s decoded=%s" % [tethys.crane_parked(),error_string(requested),saved,error_string(decoded)])
+		return false
+	vessel.global_position = HalvardTrenchLayout.SPAWN
+	print("RELEASE_TRENCH_TETHYS_WIRING_PASS")
 	return true
 
 
@@ -993,6 +1042,8 @@ func _verify_trench(game: ShelfPrototype) -> bool:
 	var silent: bool = not radio.texts.has("smoke-trench-okafor")
 	if not journey.trench() or vessel.damage_system.get_maximum_depth_m()!=expected_rating or not solid or not open or not region or decoded!=OK or not silent:
 		push_error("RELEASE_TRENCH_WIRING_FAIL region trench=%s rating=%s solid=%s open=%s saved=%s decoded=%s silent=%s" % [journey.trench(),vessel.damage_system.get_maximum_depth_m(),solid,open,region,error_string(decoded),silent])
+		return false
+	if not await _verify_trench_tethys(game):
 		return false
 	if not _verify_trench_dark(game):
 		return false

@@ -142,7 +142,8 @@ func _scan(id: StringName) -> Error:
 # ---------------------------------------------------------------- records
 func test_three_records_with_the_cradle_entrance_required_in_open_water() -> void:
 	await _trench()
-	assert_eq(HalvardTrenchData.ids().size(),3)
+	# Rewritten on purpose in HT-4: Crane's sub is a fourth, optional record.
+	assert_eq(HalvardTrenchData.ids().size(),4)
 	assert_eq(HalvardTrenchData.REQUIRED,HalvardTrenchData.CRADLE_ENTRANCE)
 	for id: StringName in HalvardTrenchData.ids():
 		assert_not_null(game.research.definition(id))

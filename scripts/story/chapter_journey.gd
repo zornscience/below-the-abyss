@@ -71,6 +71,7 @@ var gardens_debrief_enabled: bool = true
 var trench_layout: HalvardTrenchLayout
 var trench_pressure: HalvardTrenchPressure
 var trench_site: HalvardTrenchSite
+var trench_tethys: HalvardTrenchTethys
 ## The Resonance tier read on arrival in the trench (as in the gardens). HT-3 and HT-5 read it; it is held for the visit.
 var trench_tier: int = StoryState.Tier.NEUTRAL
 ## HT-1 is a foundation build: the trench is hidden unless a facilitator launches with --halvard-trench. HT-6 turns it on.
@@ -122,6 +123,9 @@ func setup(game: ShelfPrototype) -> void:
 	trench_site = HalvardTrenchSite.new()
 	trench_layout.add_child(trench_site)
 	trench_site.setup(scene,self)
+	trench_tethys = HalvardTrenchTethys.new()
+	trench_layout.add_child(trench_tethys)
+	trench_tethys.setup(scene,self)
 	gardens_layout = LumenGardensLayout.new()
 	scene.region.add_child(gardens_layout)
 	gardens_layout.configure(scene.chapter.dressing.rocks._paint)
@@ -541,6 +545,8 @@ func prepare(value: Dictionary) -> void:
 		trench_pressure.reset_visit()
 	trench_pressure.set_enabled(trench())
 	trench_site.set_enabled(trench())
+	trench_tethys.set_enabled(trench())
+	if trench(): trench_tethys.configure()
 	if gardens():
 		gardens_tier = scene.story.tier()
 		gardens_lights.configure(gardens_tier)
@@ -550,7 +556,10 @@ func prepare(value: Dictionary) -> void:
 	gardens_vael.set_enabled(gardens())
 	gardens_hull.set_enabled(gardens())
 	# Radio silence from Zone 5 on (gardens brief decision G): hold Halcyon voices; deliver what was held at the dock.
-	if plain() or gardens() or trench(): scene.revision.ui.notifications.hold = func(source: String) -> bool: return source not in PLAIN_VOICES
+	# In the trench Crane can also be heard, on the hydrophone, from her own sub (decision H).
+	var voices: Array[String] = PLAIN_VOICES.duplicate()
+	if trench(): voices.append(HalvardTrenchTethys.CRANE_SOURCE)
+	if plain() or gardens() or trench(): scene.revision.ui.notifications.hold = func(source: String) -> bool: return source not in voices
 	elif scene.revision.ui.notifications.hold.is_valid(): scene.revision.ui.notifications.release_held()
 	vents_field.set_enabled(vents())
 	vents_drones.set_enabled(vents())

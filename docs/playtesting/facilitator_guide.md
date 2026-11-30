@@ -80,8 +80,7 @@ refuses a combination that cannot reach the tier, and fails the build if the sav
 after observing the bloom and releasing the sentinel (+30) no Zone 3 to 5 choices reach Hostile, and after collecting
 the bloom and capturing the sentinel (-30) none reach Listener.
 
-The Halvard Trench (Zone 7) is being built. Until HT-6 it is a **foundation build** with no objectives, hidden in a
-normal launch. A facilitator can open it after the Zone 6 hull decision with:
+The Halvard Trench (Zone 7) is being built. Until HT-6 it is **in development** and hidden in a normal launch. A facilitator can open it after the Zone 6 hull decision with:
 
 ```sh
 ./below-the-abyss.x86_64 -- --halvard-trench

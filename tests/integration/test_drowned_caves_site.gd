@@ -83,8 +83,8 @@ func test_four_records_one_required_registered_in_the_shared_catalogs() -> void:
 		assert_false(TwilightShelfData.knows(StringName(item.id)),"Twilight's own lookups never see a cave record")
 	assert_eq(TwilightShelfData.RECORDS.size(),17,"Twilight's authored list is unchanged")
 	assert_eq(TwilightShelfData.all_records().size(),TwilightShelfData.RECORDS.size()+TwilightTunnelCatalog.records().size())
-	# FV-4, HP-3 and LG-3 add the vents', the plain's and the gardens' records on purpose; the count stays exact.
-	assert_eq(TwilightShelfData.catalog_records().size(),TwilightShelfData.all_records().size()+4+FurnaceVentsData.records().size()+HollowPlainData.records().size()+LumenGardensData.records().size())
+	# FV-4, HP-3, LG-3 and HT-3 add the vents', the plain's, the gardens' and the trench's records on purpose; the count stays exact.
+	assert_eq(TwilightShelfData.catalog_records().size(),TwilightShelfData.all_records().size()+4+FurnaceVentsData.records().size()+HollowPlainData.records().size()+LumenGardensData.records().size()+HalvardTrenchData.records().size())
 	assert_true(TwilightShelfData.research().is_valid())
 	assert_true(TwilightShelfData.discoveries().is_valid())
 	var catalog_ids: Array[StringName] = []

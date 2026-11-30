@@ -81,9 +81,13 @@ Out of scope:
    - Crane's deep sub passes down the trench, a drawn and scripted event. She speaks on the local channel. Her sub
      is an optional evidence record.
 5. **HT-5 Who stands with you.** Allegiance is derived on arrival (decision C):
-   - **Allied:** Wardens and Listeners hold a line that the drones cannot cross below Ith.
+   - **Allied:** Wardens and Listeners hold a line that the drones cannot cross. (**Changed in HT-5:** the line is
+     where Ith begins, under the upper drone section, not below Ith; the drones' bounded sections sit above and below
+     it, so the lower drone simply never comes.)
    - **Aside:** the Vael keep out of it.
-   - **Hunted:** Wardens become avoid-only hazards around Ith, and the drones push them back from your path.
+   - **Hunted:** Wardens become avoid-only hazards around Ith. (**Changed in HT-5:** the Tethys drones hold station as
+     an escort and do not hunt Lantern-2; "Tethys clears your way" is shown by the drones standing down, not by
+     simulated drone-against-Warden fights, which decision F rules out.)
 
    Wick names which it is, so the cue is not light alone.
 6. **HT-6 Debrief and chapter close.**

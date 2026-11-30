@@ -979,6 +979,32 @@ func _verify_trench_tethys(game: ShelfPrototype) -> bool:
 	return true
 
 
+## HT-5 in this exact binary: the stand is read on arrival by decision C and Wick names it; the Tethys drones and the
+## Wardens take its posture (allied: the lower drone held away; hunted: Warden hazards and escort drones; aside:
+## neither). Runs after the HT-4 check, so the drones have arrived on either route. Plain statements only: assert() is
+## stripped from exports.
+func _verify_trench_stand(game: ShelfPrototype) -> bool:
+	var stand: HalvardTrenchStand = game.journey.trench_stand
+	if OS.get_cmdline_user_args().has("--break-trench-stand-wiring"): stand.set_enabled(false)
+	var expected: StringName = HalvardTrenchStand.allegiance(game.story,game.journey.trench_tier)
+	var drones: FurnaceDrones = game.journey.trench_tethys.drones
+	var named: bool = String(game.revision.ui.notifications.texts.get("trench-stand",""))==HalvardTrenchStand.LINES[expected]
+	var posture: bool = stand.enabled and stand.stand==expected and drones.enabled
+	if expected==HalvardTrenchStand.ALLIED:
+		var away: TethysDrone = drones.actors[HalvardTrenchStand.HELD_DRONE]
+		posture = posture and not stand.wardens.enabled and drones.hunting_count()==drones.actors.size()-1 and not away.visible and away.collision_layer==0
+	elif expected==HalvardTrenchStand.HUNTED:
+		posture = posture and stand.wardens.enabled and stand.wardens.hunting_count()==HalvardTrenchStand.WARDEN_PROFILES.size() and drones.escort and drones.hunting_count()==0
+		for actor: TethysDrone in stand.wardens.actors: posture = posture and actor is HuntingWarden and actor.visible and actor.collision_layer==8
+	else:
+		posture = posture and not stand.wardens.enabled and drones.hunting_count()==drones.actors.size()
+	if not named or not posture:
+		push_error("RELEASE_TRENCH_STAND_WIRING_FAIL expected=%s stand=%s enabled=%s named=%s posture=%s" % [expected,stand.stand,stand.enabled,named,posture])
+		return false
+	print("RELEASE_TRENCH_STAND_WIRING_PASS")
+	return true
+
+
 ## HT-2 in this exact binary: the sonar darkness covers the trench with its profile and outlines, a real ping is
 ## recorded as an echo there, the trench runs on its own rates, the tier is read on arrival, and passing 9,000 m makes
 ## Wick name the pressure. Plain statements only: assert() is stripped from exports.
@@ -1044,6 +1070,8 @@ func _verify_trench(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_TRENCH_WIRING_FAIL region trench=%s rating=%s solid=%s open=%s saved=%s decoded=%s silent=%s" % [journey.trench(),vessel.damage_system.get_maximum_depth_m(),solid,open,region,error_string(decoded),silent])
 		return false
 	if not await _verify_trench_tethys(game):
+		return false
+	if not _verify_trench_stand(game):
 		return false
 	if not _verify_trench_dark(game):
 		return false

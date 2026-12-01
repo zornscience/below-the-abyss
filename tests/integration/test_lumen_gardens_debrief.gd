@@ -183,6 +183,9 @@ func test_the_debrief_says_mara_is_alive_reports_the_graft_and_teases_zone_seven
 	# Rewritten on purpose in HT-6: the trench is playable, so the teaser points at the descent.
 	assert_string_contains(text,"Lantern-2 can descend to the trench from the dock.")
 	assert_false(text.contains("not playable"))
+	game.journey.trench_entry_enabled = false
+	assert_string_contains(game.journey.gardens_debrief_text(),"That descent is not open in this session.","--no-halvard-trench")
+	assert_false(game.journey.gardens_guidance().contains("trench descent"),"the guidance does not point at a closed descent")
 	assert_false(text.contains("beacon"),"the beacon stays hidden")
 func test_the_debrief_reports_the_forced_tethys_hull_for_a_hostile_vessel() -> void:
 	await _hostile()
@@ -201,3 +204,7 @@ func test_the_debrief_says_the_hull_is_still_open_when_undecided() -> void:
 	var text: String = game.journey.gardens_debrief_text()
 	assert_string_contains(text,"no hull rated for the trench")
 	assert_string_contains(text,"watched us from a distance")
+	# Codex on #100: no hull, so no trench descent is offered or promised.
+	assert_false(game.journey.trench_entry_available())
+	assert_false(text.contains("can descend"))
+	assert_string_contains(text,"Lantern-2 cannot go down until she has a hull for the trench.")

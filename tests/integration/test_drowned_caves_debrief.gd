@@ -169,6 +169,15 @@ func test_every_debrief_has_the_teaser_the_record_count_and_nothing_hostile() ->
 	for word: String in ["attack","hostile","hunt","weapon","enemy","kill"]:
 		assert_false(text.to_lower().contains(word),word)
 	assert_false(text.to_lower().contains("foundation"))
+## Codex on #100: the teaser promises a descent only when the dock offers it.
+func test_the_teaser_promises_the_vents_only_when_the_dock_offers_them() -> void:
+	var text: String = await _debrief_after(TwilightShelfData.RELEASE,false,&"")
+	assert_true(game.journey.vents_entry_available())
+	assert_string_contains(text,"Lantern-2 can descend from the dock.")
+	game.journey.vents_entry_enabled = false
+	var closed: String = game.journey.caves_debrief_text()
+	assert_false(closed.contains("can descend"),"--no-furnace-vents: nothing promised")
+	assert_string_contains(closed,"That descent is not open in this session.")
 func test_showing_the_debrief_saves_and_awards_nothing_and_returns_to_the_dock() -> void:
 	await _debrief_after(TwilightShelfData.RELEASE,false,&"")
 	var file_before: String = FileAccess.get_file_as_string(game.saves.store.path)

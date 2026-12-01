@@ -131,12 +131,19 @@ func test_the_debrief_reports_each_drill_outcome_and_the_zone_five_teaser() -> v
 	# Changed on purpose in HP-5: the plain is playable, so the teaser points at the descent.
 	assert_string_contains(undecided,"Mara went further down than Orison, onto the Hollow Plain.")
 	assert_string_contains(undecided,"Archived from the vents: 1 of 5 records.")
+	# Codex on #100: with the drill undecided the plain is not offered, so the teaser says what is needed.
+	assert_false(game.journey.plain_entry_available())
+	assert_false(undecided.contains("can descend"))
+	assert_string_contains(undecided,"The way down opens once the drill is decided.")
 	assert_eq(game.saves.transfer_chapter("vents",true),OK)
 	_at_head()
 	assert_eq(game.story.apply_choice(FurnaceVentsDrill.SABOTAGE),OK)
 	game.revision.ui.radio_page.hide()
 	_to_dock()
 	assert_string_contains(game.journey.vents_debrief_text(),"no allowance for the Furnace Vents")
+	assert_string_contains(game.journey.vents_debrief_text(),"Lantern-2 can descend from the dock.","decided: the descent is offered")
+	game.journey.plain_entry_enabled = false
+	assert_string_contains(game.journey.vents_debrief_text(),"That descent is not open in this session.","--no-hollow-plain")
 func test_the_defended_debrief_names_the_point() -> void:
 	await _descend()
 	await _decide(FurnaceVentsDrill.DEFEND)

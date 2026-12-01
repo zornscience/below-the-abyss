@@ -130,8 +130,11 @@ func test_the_debrief_reports_each_warden_outcome_the_outposts_and_the_zone_six_
 	var undecided: String = game.journey.plain_debrief_text()
 	assert_string_contains(undecided,"waiting for an answer")
 	assert_string_contains(undecided,"Archived from the plain: 0 of 2 outposts.")
-	# Rewritten on purpose in LG-6: the gardens are playable, so the teaser points at the descent.
-	assert_string_contains(undecided,"Lantern-2 can descend to the Lumen Gardens from the dock.")
+	# Rewritten on purpose in LG-6 and again for Codex on #100: with the Warden undecided the gardens are not offered,
+	# so the teaser says what is needed instead of promising the descent.
+	assert_false(game.journey.gardens_entry_available())
+	assert_false(undecided.contains("can descend"))
+	assert_string_contains(undecided,"The way down opens once the Warden is decided.")
 	assert_string_contains(undecided,"you are back on the radio")
 	assert_eq(game.saves.transfer_chapter("plain",true),OK)
 	_at_warden()
@@ -139,6 +142,7 @@ func test_the_debrief_reports_each_warden_outcome_the_outposts_and_the_zone_six_
 	game.revision.ui.radio_page.hide()
 	_to_dock()
 	assert_string_contains(game.journey.plain_debrief_text(),"let us pass")
+	assert_string_contains(game.journey.plain_debrief_text(),"Lantern-2 can descend to the Lumen Gardens from the dock.","decided: the descent is offered")
 func test_the_driven_off_debrief_says_the_warden_was_wounded() -> void:
 	await _plain()
 	_at_warden()

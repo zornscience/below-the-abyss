@@ -273,7 +273,7 @@ func plain_debrief_text() -> String:
 	for id: StringName in HollowPlainData.outposts():
 		if scene.research.is_completed(id): outposts += 1
 	parts.append("Archived from the plain: %d of 2 outposts." % outposts)
-	parts.append("Okafor: Whatever Mara followed went deeper still. Lantern-2 can descend to the Lumen Gardens from the dock.")
+	parts.append(_onward("Whatever Mara followed went deeper still.","Lantern-2 can descend to the Lumen Gardens from the dock.",gardens_entry_available(),gardens_entry_enabled,"The way down opens once the Warden is decided."))
 	return "\n\n".join(parts)
 func show_plain_debrief() -> void:
 	if not plain_debrief_available(): return
@@ -320,14 +320,14 @@ func gardens_debrief_text() -> String:
 	for id: StringName in [LumenGardensData.TERRACE,LumenGardensData.SEED_DRIFT]:
 		if scene.research.is_completed(id): found += 1
 	parts.append("Archived from the gardens: %d of 2 garden records." % found)
-	parts.append("Okafor: The Heart is at the bottom of the Halvard Trench, under Ith. Lantern-2 can descend to the trench from the dock.")
+	parts.append(_onward("The Heart is at the bottom of the Halvard Trench, under Ith.","Lantern-2 can descend to the trench from the dock.",trench_entry_available(),trench_entry_enabled,"Lantern-2 cannot go down until she has a hull for the trench."))
 	return "\n\n".join(parts)
 func show_gardens_debrief() -> void:
 	if not gardens_debrief_available(): return
 	scene.revision.ui.dock_page.hide()
 	scene.revision.ui.show_story_page("HALCYON / THE LUMEN GARDENS",gardens_debrief_text(),"Return to operations",_back_to_dock,&"GardensDebriefBack",_back_to_dock)
 func gardens_guidance() -> String:
-	if gardens_hull.resolved(): return "✓ Lantern-2 has a hull for the trench · return to the anchor; the trench descent is at the Halcyon dock"
+	if gardens_hull.resolved(): return "✓ Lantern-2 has a hull for the trench · return to the anchor"+("; the trench descent is at the Halcyon dock" if trench_entry_enabled else "")
 	if gardens_site.is_required_done(): return "✓ Mara's air pocket found · speak with Mara beside the dome about a hull for the trench · the terrace and the seed drift are optional · no radio here"
 	return "◇ Follow the gardens east to the lit dome against the far wall and scan it · no radio contact with Halcyon"
 func offer_gardens() -> void:
@@ -398,7 +398,7 @@ func vents_debrief_text() -> String:
 	for id: StringName in FurnaceVentsData.ids():
 		if scene.research.is_completed(id): recorded += 1
 	parts.append("Archived from the vents: %d of %d records." % [recorded,FurnaceVentsData.ids().size()])
-	parts.append("Okafor: Mara went further down than Orison, onto the Hollow Plain. Lantern-2 can descend from the dock.")
+	parts.append(_onward("Mara went further down than Orison, onto the Hollow Plain.","Lantern-2 can descend from the dock.",plain_entry_available(),plain_entry_enabled,"The way down opens once the drill is decided."))
 	return "\n\n".join(parts)
 func show_vents_debrief() -> void:
 	if not vents_debrief_available(): return
@@ -428,8 +428,13 @@ func caves_debrief_text() -> String:
 	for id: StringName in DrownedCavesData.ids():
 		if scene.research.is_completed(id): recorded += 1
 	parts.append("Archived from the site: %d of %d records. Nothing is awarded for this debrief." % [recorded,DrownedCavesData.ids().size()])
-	parts.append("Okafor: Mara's trail goes deeper, to the Furnace Vents below the caves. Lantern-2 can descend from the dock.")
+	parts.append(_onward("Mara's trail goes deeper, to the Furnace Vents below the caves.","Lantern-2 can descend from the dock.",vents_entry_available(),vents_entry_enabled,"The way down is not ready yet."))
 	return "\n\n".join(parts)
+## A debrief's last line: Okafor names the next region, and promises the descent only when the dock offers it (Codex on
+## #100). Otherwise it says what is still needed, or that a facilitator has closed the descent for this session.
+func _onward(lead: String,open: String,available: bool,enabled: bool,needed: String) -> String:
+	var tail: String = open if available else (needed if enabled else "That descent is not open in this session.")
+	return "Okafor: %s %s" % [lead,tail]
 func show_caves_debrief() -> void:
 	if not caves_debrief_available(): return
 	scene.revision.ui.dock_page.hide()

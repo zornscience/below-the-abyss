@@ -72,6 +72,7 @@ var trench_layout: HalvardTrenchLayout
 var trench_pressure: HalvardTrenchPressure
 var trench_site: HalvardTrenchSite
 var trench_tethys: HalvardTrenchTethys
+var trench_stand: HalvardTrenchStand
 ## The Resonance tier read on arrival in the trench (as in the gardens). HT-3 and HT-5 read it; it is held for the visit.
 var trench_tier: int = StoryState.Tier.NEUTRAL
 ## HT-1 is a foundation build: the trench is hidden unless a facilitator launches with --halvard-trench. HT-6 turns it on.
@@ -126,6 +127,9 @@ func setup(game: ShelfPrototype) -> void:
 	trench_tethys = HalvardTrenchTethys.new()
 	trench_layout.add_child(trench_tethys)
 	trench_tethys.setup(scene,self)
+	trench_stand = HalvardTrenchStand.new()
+	trench_layout.add_child(trench_stand)
+	trench_stand.setup(scene,self)
 	gardens_layout = LumenGardensLayout.new()
 	scene.region.add_child(gardens_layout)
 	gardens_layout.configure(scene.chapter.dressing.rocks._paint)
@@ -546,7 +550,10 @@ func prepare(value: Dictionary) -> void:
 	trench_pressure.set_enabled(trench())
 	trench_site.set_enabled(trench())
 	trench_tethys.set_enabled(trench())
-	if trench(): trench_tethys.configure()
+	trench_stand.set_enabled(trench())
+	if trench():
+		trench_tethys.configure()
+		trench_stand.configure()
 	if gardens():
 		gardens_tier = scene.story.tier()
 		gardens_lights.configure(gardens_tier)

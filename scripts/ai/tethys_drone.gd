@@ -3,19 +3,22 @@ extends RiftStalker
 ## FV-3: a Tethys survey drone. It reuses the Rift Stalker's hearing, investigation, warning and pursuit
 ## rules, but it is a machine: its own caption, its own damage cause, a machine silhouette, and nothing
 ## scares it off. FurnaceDrones never connects torpedo blasts to it, and it has no damage receiver.
+## HT-5: the caption and the damage cause are fields so a hunting Warden can reuse the same avoid-only rules.
+var caption: String = "! TETHYS DRONE / "
+var contact_cause: StringName = &"tethys-drone/contact"
 func _after_step(_delta: float) -> void:
 	if not is_instance_valid(player) or hunt.phase!=RiftStalkerState.Phase.PURSUE: return
 	var distance: float = global_position.distance_to(player.global_position)
 	if not hunt.contact_ready(distance): return
 	var cost: float = hunt.contact_cost(distance,distance<=hunt.profile.contact_radius and navigation.segment_clear(position,_region.to_local(player.global_position)))
 	if cost>0:
-		var applied: float = player.hull_system.apply_damage(cost,&"tethys-drone/contact")
+		var applied: float = player.hull_system.apply_damage(cost,contact_cause)
 		if applied>0: contact_damage_applied.emit(applied)
 func _refresh() -> void:
 	if not is_node_ready(): return
 	if _phase_seen!=hunt.phase:
 		_phase_seen = hunt.phase
-		($StateCaption as Label).text = "! TETHYS DRONE / "+RiftStalkerState.Phase.keys()[hunt.phase]
+		($StateCaption as Label).text = caption+RiftStalkerState.Phase.keys()[hunt.phase]
 		phase_changed.emit(hunt.phase)
 		queue_redraw()
 	($StateCaption as Label).visible = not _suspended and hunt.phase!=RiftStalkerState.Phase.QUIET and hunt.phase!=RiftStalkerState.Phase.RETURN

@@ -1033,23 +1033,26 @@ func _verify_trench_dark(game: ShelfPrototype) -> bool:
 	return true
 
 
-## HT-1 in this exact binary: with the Zone 6 hull decided, the trench descent is hidden in a normal launch, offered
-## once the foundation flag is set, and the real descent commits a trench checkpoint the schema accepts, with the
+## HT-1 and HT-6 in this exact binary: with the Zone 6 hull decided, the trench descent is offered in a normal launch
+## and hidden by the facilitator flag, and the real descent commits a trench checkpoint the schema accepts, with the
 ## 11,000 m pressure fit, solid geometry sealed at the floor, Halcyon voices still held, and a working anchor return
 ## that delivers them. Plain statements only: assert() is stripped from exports.
 func _verify_trench(game: ShelfPrototype) -> bool:
 	var journey: ChapterJourney = game.journey
 	var ui: Node = game.revision.ui
+	# Not set here: the descent must be on by default in this exact export (HT-6).
 	game.revision.ui.show_dock()
 	await get_tree().process_frame
-	if journey.trench_entry_available() or ui.find_child("TrenchDescent",true,false)!=null:
-		push_error("RELEASE_TRENCH_WIRING_FAIL the foundation build is offered without its flag")
-		return false
-	journey.trench_entry_enabled = true
-	game.revision.ui.show_dock()
-	await get_tree().process_frame
-	if not journey.trench_unlocked() or ui.find_child("TrenchDescent",true,false)==null:
+	if not journey.trench_entry_available() or not journey.trench_unlocked() or ui.find_child("TrenchDescent",true,false)==null:
 		push_error("RELEASE_TRENCH_WIRING_FAIL entry offer unlocked=%s" % journey.trench_unlocked())
+		return false
+	journey.trench_entry_enabled = false
+	game.revision.ui.show_dock()
+	await get_tree().process_frame
+	var hidden: bool = ui.find_child("TrenchDescent",true,false)==null
+	journey.trench_entry_enabled = true
+	if not hidden:
+		push_error("RELEASE_TRENCH_WIRING_FAIL the facilitator flag does not hide the descent")
 		return false
 	await journey.descend_trench()
 	if OS.get_cmdline_user_args().has("--break-trench-wiring"): journey.trench_layout.set_enabled(false)
@@ -1084,6 +1087,8 @@ func _verify_trench(game: ShelfPrototype) -> bool:
 	if not journey.at_station() or journey.trench() or journey.trench_layout.visible or not radio.texts.has("smoke-trench-okafor"):
 		push_error("RELEASE_TRENCH_WIRING_FAIL anchor return delivered=%s save_status=%s" % [radio.texts.has("smoke-trench-okafor"),game.saves.status])
 		return false
+	if not await _verify_trench_debrief(game):
+		return false
 	print("RELEASE_TRENCH_WIRING_PASS")
 	return true
 
@@ -1106,7 +1111,7 @@ func _verify_gardens_debrief(game: ShelfPrototype) -> bool:
 	for node: Node in ui.radio_page.find_children("*","Label",true,false): shown.append((node as Label).text)
 	var text: String = game.journey.gardens_debrief_text()
 	var hull: bool = text.contains("Vael graft") if game.story.has_decision(LumenGardensHull.GRAFT) else text.contains("Tethys pressure hull")
-	if not text.contains("Mara is alive") or not text.contains("not playable in this build") or not hull or ui.find_child("GardensDebriefBack",true,false)==null or not "\n".join(shown).contains(text.substr(0,40)):
+	if not text.contains("Mara is alive") or not text.contains("descend to the trench from the dock") or not hull or ui.find_child("GardensDebriefBack",true,false)==null or not "\n".join(shown).contains(text.substr(0,40)):
 		push_error("RELEASE_GARDENS_DEBRIEF_WIRING_FAIL page hull=%s" % hull)
 		return false
 	(ui.find_child("GardensDebriefBack",true,false) as Button).pressed.emit()
@@ -1114,6 +1119,37 @@ func _verify_gardens_debrief(game: ShelfPrototype) -> bool:
 		push_error("RELEASE_GARDENS_DEBRIEF_WIRING_FAIL wrote a checkpoint")
 		return false
 	print("RELEASE_GARDENS_DEBRIEF_WIRING_PASS")
+	return true
+
+
+## HT-6 in this exact binary: back at Halcyon after the Cradle's entrance, the dock offers the trench debrief; it names
+## the stand the saved choices give, Crane, the optional records and the Zone 8 teaser, and writes nothing. Plain
+## statements only: assert() is stripped from exports.
+func _verify_trench_debrief(game: ShelfPrototype) -> bool:
+	if OS.get_cmdline_user_args().has("--break-trench-debrief-wiring"): game.journey.trench_debrief_enabled = false
+	var ui: Node = game.revision.ui
+	game.revision.ui.show_dock()
+	await get_tree().process_frame
+	var button: Button = ui.find_child("TrenchDebrief",true,false) as Button
+	if button==null or not game.journey.trench_debrief_available():
+		push_error("RELEASE_TRENCH_DEBRIEF_WIRING_FAIL dock button enabled=%s" % game.journey.trench_debrief_enabled)
+		return false
+	var before: String = FileAccess.get_file_as_string(game.saves.store.path)
+	button.pressed.emit()
+	var shown: PackedStringArray = []
+	for node: Node in ui.radio_page.find_children("*","Label",true,false): shown.append((node as Label).text)
+	var text: String = game.journey.trench_debrief_text()
+	var stand: StringName = HalvardTrenchStand.allegiance(game.story,game.story.tier())
+	var named: bool = text.contains({HalvardTrenchStand.ALLIED:"held a line",HalvardTrenchStand.HUNTED:"hunted us",HalvardTrenchStand.ASIDE:"kept out of it"}[stand])
+	var crane: bool = text.contains("on record") if game.research.is_completed(HalvardTrenchData.CRANE_SUB) else text.contains("stay out of the way")
+	if not text.contains("way into the Cradle") or not text.contains("not playable in this build") or not named or not crane or ui.find_child("TrenchDebriefBack",true,false)==null or not "\n".join(shown).contains(text.substr(0,40)):
+		push_error("RELEASE_TRENCH_DEBRIEF_WIRING_FAIL page stand=%s named=%s crane=%s" % [stand,named,crane])
+		return false
+	(ui.find_child("TrenchDebriefBack",true,false) as Button).pressed.emit()
+	if FileAccess.get_file_as_string(game.saves.store.path)!=before:
+		push_error("RELEASE_TRENCH_DEBRIEF_WIRING_FAIL wrote a checkpoint")
+		return false
+	print("RELEASE_TRENCH_DEBRIEF_WIRING_PASS")
 	return true
 
 

@@ -236,8 +236,9 @@ func show_dock(tab: String = "home") -> void:
 		if revision.scene.journey!=null and revision.scene.journey.vents_entry_available(): _button(_dock_body,"Descend to the Furnace Vents",revision.scene.journey.offer_vents).name = "VentsDescent"
 		if revision.scene.journey!=null and revision.scene.journey.plain_entry_available(): _button(_dock_body,"Descend to the Hollow Plain",revision.scene.journey.offer_plain).name = "PlainDescent"
 		if revision.scene.journey!=null and revision.scene.journey.gardens_entry_available(): _button(_dock_body,"Descend to the Lumen Gardens",revision.scene.journey.offer_gardens).name = "GardensDescent"
-		if revision.scene.journey!=null and revision.scene.journey.trench_entry_available(): _button(_dock_body,"Descend to the Halvard Trench (in development)",revision.scene.journey.offer_trench).name = "TrenchDescent"
+		if revision.scene.journey!=null and revision.scene.journey.trench_entry_available(): _button(_dock_body,"Descend to the Halvard Trench",revision.scene.journey.offer_trench).name = "TrenchDescent"
 		if revision.scene.journey!=null and revision.scene.journey.gardens_debrief_available(): _button(_dock_body,"Lumen Gardens expedition debrief",revision.scene.journey.show_gardens_debrief).name = "GardensDebrief"
+		if revision.scene.journey!=null and revision.scene.journey.trench_debrief_available(): _button(_dock_body,"Halvard Trench expedition debrief",revision.scene.journey.show_trench_debrief).name = "TrenchDebrief"
 		_button(row,"Radio archive",func() -> void: show_dock("radio"))
 		if canonical and revision.scene.chapter.concluded() and revision.scene.journey!=null and not revision.scene.journey.at_station():
 			_button(_dock_body,"Begin The Twilight Shelf",revision.scene.journey.offer_deploy).name = "TwilightPreview"

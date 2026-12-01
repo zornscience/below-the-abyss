@@ -180,7 +180,9 @@ func test_the_debrief_says_mara_is_alive_reports_the_graft_and_teases_zone_seven
 	assert_string_contains(text,"Vael graft")
 	assert_string_contains(text,"Sethi called this vessel welcome")
 	assert_string_contains(text,"Archived from the gardens: 0 of 2 garden records.")
-	assert_string_contains(text,"that region is not playable in this build")
+	# Rewritten on purpose in HT-6: the trench is playable, so the teaser points at the descent.
+	assert_string_contains(text,"Lantern-2 can descend to the trench from the dock.")
+	assert_false(text.contains("not playable"))
 	assert_false(text.contains("beacon"),"the beacon stays hidden")
 func test_the_debrief_reports_the_forced_tethys_hull_for_a_hostile_vessel() -> void:
 	await _hostile()

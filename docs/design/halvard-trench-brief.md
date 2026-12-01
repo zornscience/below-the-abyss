@@ -1,8 +1,9 @@
 # The Halvard Trench and Ith (Zone 7): chapter brief
 
 **Status: decisions made by Claude on 2026-11-30 under the designer's delegation ("Decide for me and build the
-rest of the game", then "Continue with Zone 7"). The designer can overturn any of them. Nothing is built yet.
-No human has played Zones 3 to 6.** This goes past the recommended checkpoint (play Zones 3 to 6 first) at the
+rest of the game", then "Continue with Zone 7"). The designer can overturn any of them. HT-1 to HT-6 are built; three
+decisions changed while building (G in HT-4, the allied line and the hunted drones in HT-5, each marked below). No
+human has played Zones 3 to 7.** This goes past the recommended checkpoint (play Zones 3 to 6 first) at the
 designer's request, and Zone 7 is where every earlier choice pays out, so any imbalance in those zones compounds
 here. Each numbered issue becomes one PR, merged in order. All numbers live in Resources.
 

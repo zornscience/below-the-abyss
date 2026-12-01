@@ -75,8 +75,11 @@ var trench_tethys: HalvardTrenchTethys
 var trench_stand: HalvardTrenchStand
 ## The Resonance tier read on arrival in the trench (as in the gardens). HT-3 and HT-5 read it; it is held for the visit.
 var trench_tier: int = StoryState.Tier.NEUTRAL
-## HT-1 is a foundation build: the trench is hidden unless a facilitator launches with --halvard-trench. HT-6 turns it on.
-var trench_entry_enabled: bool = OS.get_cmdline_user_args().has("--halvard-trench")
+## The trench descent is offered at the dock once the Zone 6 hull is decided (HT-6). A facilitator can launch with
+## --no-halvard-trench to hide it, for a session that should stop at the gardens.
+var trench_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-halvard-trench")
+## Smoke-test seam: the release smoke clears this to prove the trench debrief is wired.
+var trench_debrief_enabled: bool = true
 ## The vents descent is offered at the Halcyon dock once Mara's required cave log is recorded (FV-6). A facilitator
 ## can launch with --no-furnace-vents to hide it, for a session that should stop at the caves.
 var vents_entry_enabled: bool = not OS.get_cmdline_user_args().has("--no-furnace-vents")
@@ -317,14 +320,14 @@ func gardens_debrief_text() -> String:
 	for id: StringName in [LumenGardensData.TERRACE,LumenGardensData.SEED_DRIFT]:
 		if scene.research.is_completed(id): found += 1
 	parts.append("Archived from the gardens: %d of 2 garden records." % found)
-	parts.append("Okafor: The Heart is at the bottom of the Halvard Trench, under Ith. That is the next investigation; that region is not playable in this build.")
+	parts.append("Okafor: The Heart is at the bottom of the Halvard Trench, under Ith. Lantern-2 can descend to the trench from the dock.")
 	return "\n\n".join(parts)
 func show_gardens_debrief() -> void:
 	if not gardens_debrief_available(): return
 	scene.revision.ui.dock_page.hide()
 	scene.revision.ui.show_story_page("HALCYON / THE LUMEN GARDENS",gardens_debrief_text(),"Return to operations",_back_to_dock,&"GardensDebriefBack",_back_to_dock)
 func gardens_guidance() -> String:
-	if gardens_hull.resolved(): return "✓ Lantern-2 has a hull for the trench · the way down is not open in this build · return to the anchor when ready"
+	if gardens_hull.resolved(): return "✓ Lantern-2 has a hull for the trench · return to the anchor; the trench descent is at the Halcyon dock"
 	if gardens_site.is_required_done(): return "✓ Mara's air pocket found · speak with Mara beside the dome about a hull for the trench · the terrace and the seed drift are optional · no radio here"
 	return "◇ Follow the gardens east to the lit dome against the far wall and scan it · no radio contact with Halcyon"
 func offer_gardens() -> void:
@@ -349,6 +352,32 @@ func offer_trench() -> void:
 func descend_trench() -> void:
 	if not trench_entry_available(): return
 	await _transfer("trench",true)
+## The Halcyon debrief for the trench: derived, never saved, offered once the Cradle's entrance is recorded (HT-6). It
+## reports who stood with Lantern-2 (decision C, from the saved choices and the tier now, which nothing in the trench
+## changes), how Tethys followed, Crane and her sub, the optional records, and the Zone 8 teaser. DRAFT TEXT.
+func trench_debrief_available() -> bool:
+	return trench_debrief_enabled and at_station() and trench_unlocked() and scene.research.is_completed(HalvardTrenchData.REQUIRED)
+func trench_debrief_text() -> String:
+	var parts: PackedStringArray = []
+	parts.append("Okafor: Lantern-2, you are back on the radio. How deep did you go?\n\nWick: To the floor of the Halvard Trench, past Ith. There is a warm seam in the floor, wider than Lantern-2. It is the way into the Cradle. The Heart is under it.")
+	match HalvardTrenchStand.allegiance(scene.story,scene.story.tier()):
+		HalvardTrenchStand.ALLIED: parts.append("Wick: The Wardens came out of Ith with the Listeners and held a line across the trench. The Tethys drones never got below it.")
+		HalvardTrenchStand.HUNTED: parts.append("Wick: The Wardens hunted us through Ith. The Tethys drones let us pass and held station like an escort.\n\nOkafor: Tethys does not escort anyone for nothing.")
+		_: parts.append("Wick: The Vael watched from Ith and kept out of it. The Tethys drones were ours to deal with.")
+	if HalvardTrenchTethys.route_for(scene.story)==&"beacon": parts.append("Wick: The drones were already waiting at the anchor when we arrived. I still do not know how they knew where we would be.")
+	else: parts.append("Wick: The drones followed us down the trench from above.")
+	if scene.research.is_completed(HalvardTrenchData.CRANE_SUB): parts.append("Wick: Director Crane went down past us in a Tethys deep sub. We have her hull on record, and her voice from the hydrophone.\n\nOkafor: Keep that record off the Tethys relay. All of it.")
+	else: parts.append("Wick: Director Crane went down past us in a Tethys deep sub. She told us to stay out of the way.\n\nOkafor: Crane, in the trench herself. Then Tethys wants the Heart.")
+	var found: int = 0
+	for id: StringName in [HalvardTrenchData.ITH_TERRACES,HalvardTrenchData.KEEPER_ARCHIVE,HalvardTrenchData.CRANE_SUB]:
+		if scene.research.is_completed(id): found += 1
+	parts.append("Archived from the trench: %d of 3 optional records." % found)
+	parts.append("Okafor: The Cradle is under that seam, and Crane is already at its door. That is where this ends; that region is not playable in this build.")
+	return "\n\n".join(parts)
+func show_trench_debrief() -> void:
+	if not trench_debrief_available(): return
+	scene.revision.ui.dock_page.hide()
+	scene.revision.ui.show_story_page("HALCYON / THE HALVARD TRENCH",trench_debrief_text(),"Return to operations",_back_to_dock,&"TrenchDebriefBack",_back_to_dock)
 ## The Halcyon debrief for the vents: derived, never saved, offered once the data core is recorded (FV-6).
 ## It reports Tethys's response to the drill decision; the defence point itself was saved with the decision.
 func vents_debrief_available() -> bool:
